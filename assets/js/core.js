@@ -167,6 +167,7 @@
       }
       grp.append(ul); scroll.append(grp);
     }
+    scroll.prepend(h('a', { class: 'nav-link hub-link', href: 'https://michaeljrr.github.io/study/' }, h('span', null, '← All study sites')));
     side.append(scroll);
     const foot = h('div', { class: 'side-foot' });
     side.append(foot);
