@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS, CDN & edge | AWS Guide</title>
+<meta name="description" content="How users find you (Route 53), how you become fast everywhere (CloudFront), and how bad traffic is stopped before it reaches you (WAF and Shield).">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="edge">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>DNS, CDN & edge</h1>
+<p class="lead">How users find you (Route 53), how you become fast everywhere (CloudFront), and how bad traffic is stopped before it reaches you (WAF and Shield).</p>
+<div class="meta-row" data-progress></div>
+<h2>Route 53: DNS</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-dns-lookup">what happens when someone types your address</a></p>
+<div class="anim" id="anim-dns-lookup" data-anim="dns-lookup"></div>
+<p>Route 53 does three jobs: <b>registers domains</b>, <b>answers DNS queries</b>, and <b>checks health</b>. A <b>public hosted zone</b> answers the whole internet; a <b>private hosted zone</b> answers only your VPCs.</p>
+<div class="table-wrap"><table><thead><tr><th>Record</th><th>Points to</th><th>Note</th></tr></thead><tbody><tr><td>A / AAAA</td><td>An IPv4 / IPv6 address</td><td></td></tr><tr><td>CNAME</td><td>Another <b>name</b></td><td><b>Not allowed at the root</b> (<code>example.com</code>)</td></tr><tr><td><b>Alias</b> (AWS only)</td><td>An AWS resource: ALB, CloudFront, S3 website, API Gateway…</td><td>Works at the root, <b>free</b>, follows IP changes</td></tr><tr><td>MX, TXT, NS, SOA, CAA</td><td>Mail, text and checks, name servers, zone data, allowed certificate authorities</td><td></td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p>"Point <code>example.com</code> (no www) to a load balancer" → <b>Alias A record</b>. CNAME is the trap. An alias cannot point to an EC2 DNS name.</p></div>
+<h3>Routing policies</h3>
+<div class="table-wrap"><table><thead><tr><th>Policy</th><th>Answers with</th><th>Use it when</th></tr></thead><tbody><tr><td><b>Simple</b></td><td>One or more values, no health check</td><td>One target</td></tr><tr><td><b>Weighted</b></td><td>A share, such as 90% / 10%</td><td>Testing a new version, slow migration</td></tr><tr><td><b>Latency</b></td><td>The Region with the lowest delay for this user</td><td>Speed in several Regions</td></tr><tr><td><b>Failover</b></td><td>The primary, or the secondary if the check fails</td><td>Active/passive recovery</td></tr><tr><td><b>Geolocation</b></td><td>By the user's <b>country or continent</b></td><td>Law, language, licences. Set a <b>default</b> record</td></tr><tr><td><b>Geoproximity</b></td><td>By distance, with a <b>bias</b> to move the border</td><td>Shifting load between Regions</td></tr><tr><td><b>Multivalue</b></td><td>Up to 8 healthy addresses</td><td>Simple spreading; not a load balancer</td></tr><tr><td><b>IP-based</b></td><td>By the client's IP range</td><td>You know your users' networks</td></tr><tr><td><b>AZ affinity</b> <span class="y26">2026</span></td><td>The target in the caller's own AZ</td><td>Lower delay and no cross-AZ cost inside a VPC</td></tr></tbody></table></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-dns-failover">health checks move the users to the second Region</a></p>
+<div class="anim" id="anim-dns-failover" data-anim="dns-failover"></div>
+<div class="callout warn"><span class="label">Trap</span><p><b>Latency is not geolocation.</b> "Users must get the fastest answer" → latency. "Users in France must see the French site" → geolocation. The nearest Region is not always the fastest.</p></div>
+<p>Health checks can watch an endpoint, a <b>CloudWatch alarm</b> (the old way to check something private), or other health checks together ("calculated"). Private endpoints can now be checked directly <span class="y26">2026</span>.</p>
+<h2>CloudFront: the CDN</h2>
+<div class="arch" data-arch="cdn"></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-cdn-cache">a miss, a hit, and an old file</a></p>
+<div class="anim" id="anim-cdn-cache" data-anim="cdn-cache"></div>
+<p>CloudFront keeps copies of your content near users. It also helps for content that <b>cannot be cached</b>: the user's connection ends at a near edge location and then uses the fast AWS network.</p>
+<div class="table-wrap"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Origin</td><td>Where the real content is: S3, ALB, API Gateway, a Lambda function URL, any web server. <b>VPC origins</b> can be fully private</td></tr><tr><td>Behaviour</td><td>A rule for a path, such as <code>/api/*</code>: which origin, caching or not, which methods</td></tr><tr><td>TTL and cache key</td><td>How long a copy lives, and which headers, cookies or query strings make a <b>different</b> copy</td></tr><tr><td>Invalidation</td><td>Delete copies early. The first 1,000 paths a month are free. <b>Better: put a version in the file name</b> (<code>app.4f3a.js</code>)</td></tr><tr><td><b>OAC</b> (Origin Access Control)</td><td>Only this distribution may read the private bucket. It replaced <b>OAI</b> <span class="old">old</span></td></tr><tr><td>Origin Shield</td><td>One extra cache layer, so the origin gets fewer requests</td></tr><tr><td>Signed URL / signed cookies</td><td>Paid or private content. URL = one file; cookies = many files</td></tr><tr><td>Geo restriction</td><td>Allow or block countries</td></tr></tbody></table></div>
+<p><b>Flat-rate plans</b>: CloudFront can be bought as a monthly plan (Free, Pro, Business, Premium) with WAF, DNS and logs included, and no extra bill if traffic is higher. Pay-as-you-go still exists.</p>
+<h3>Code at the edge</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>CloudFront Functions</th><th>Lambda@Edge</th></tr></thead><tbody><tr><td>Time</td><td>Under 1 ms</td><td>Up to 30 s</td></tr><tr><td>Runs on</td><td>Viewer request and response</td><td>All four events</td></tr><tr><td>Can read the body, call other services</td><td>No (only one call to an origin of the same distribution <span class="y26">2026</span>)</td><td><b>Yes</b></td></tr><tr><td>Language</td><td>JavaScript</td><td>Node.js, Python</td></tr><tr><td>Use for</td><td>Header changes, redirects, URL rewrites, simple token checks</td><td>Changing the origin, image resizing, calls to a database</td></tr><tr><td>Price</td><td>About a sixth</td><td>Higher</td></tr></tbody></table></div>
+<h3>CloudFront or Global Accelerator?</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>CloudFront</th><th>Global Accelerator</th></tr></thead><tbody><tr><td>Does</td><td><b>Caches</b> content at the edge</td><td><b>No cache</b>: carries packets over the AWS network</td></tr><tr><td>Protocols</td><td>HTTP(S), WebSocket, gRPC</td><td>Any TCP or UDP</td></tr><tr><td>Addresses</td><td>Changing</td><td><b>2 static anycast IPs</b></td></tr><tr><td>Choose for</td><td>Websites, video, APIs</td><td>Games, VoIP, IoT; "customers must allow-list fixed IPs"; Region failover in seconds without DNS caching</td></tr></tbody></table></div>
+<p>Also different: <b>S3 Transfer Acceleration</b> speeds up <b>uploads</b> to one bucket through edge locations.</p>
+<h2>WAF, Shield and Firewall Manager</h2>
+<ul><li><b>WAF</b> reads HTTP requests (layer 7): SQL injection, cross-site scripting, rate limits per IP, countries, bots. It sits on CloudFront, ALB, API Gateway (REST), AppSync, Cognito and more. <b>Not on an NLB.</b></li><li><b>Shield Standard</b>: free and always on, against layer 3 and 4 floods. <b>Shield Advanced</b> ($3,000 a month, 1-year commitment): a response team, cost protection, better detection.</li><li><b>Firewall Manager</b>: applies WAF, Shield, security group and Network Firewall rules to <b>all accounts</b> in the organisation.</li></ul>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Certificate for CloudFront is not in the list</td><td>Create it in <b>us-east-1</b></td><td>A rule for CloudFront only. An ALB needs it in its own Region</td></tr><tr><td>Users still see the old file</td><td>Invalidate, or use versioned file names</td><td>The TTL has not run out</td></tr><tr><td>Everybody sees another user's page</td><td>A personal response was cached</td><td>Send <code>Cache-Control: private</code>, or put the cookie in the cache key</td></tr><tr><td>Cache hit ratio is very low</td><td>Too much in the cache key</td><td>Do not forward all cookies, headers and query strings</td></tr><tr><td>S3 website is reachable without CloudFront</td><td>OAC + block public access</td><td>OAC needs the normal S3 endpoint, not the *website* endpoint</td></tr><tr><td>People go around WAF by calling the ALB directly</td><td>VPC origin, or a secret header + the CloudFront prefix list</td><td>WAF on CloudFront protects only traffic through CloudFront</td></tr><tr><td>Failover took many minutes</td><td>High DNS TTL</td><td>Use 60 s or less; some clients ignore it. Global Accelerator avoids DNS</td></tr><tr><td>User's country is not in the geolocation list</td><td>No answer at all</td><td>Always add a <b>default</b> record</td></tr><tr><td>Uploads from far away are slow</td><td>S3 Transfer Acceleration, multipart upload</td><td>CloudFront is mainly for downloads</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>A static website on S3 must be fast worldwide, private, and use HTTPS with your own domain. <span class="lvl">SAA</span></summary>
+<p>CloudFront in front of a <b>private</b> bucket with OAC, an ACM certificate in us-east-1, and a Route 53 alias record to the distribution. Block Public Access stays on. S3 website hosting alone has no HTTPS for your own domain.</p>
+</details>
+<details class="qa"><summary>What happens when you type a URL and press Enter? <span class="lvl">Interview</span></summary>
+<p>Browser cache → resolver → Route 53 gives an address → TCP and TLS to the closest CloudFront edge → WAF rules → cache hit? Answer immediately. Miss? → origin over the AWS network → ALB → target → database → back, and the edge keeps a copy. Add one detail that you know well, such as TLS or cache headers. The interviewer is looking for depth somewhere.</p>
+</details>
+<details class="qa"><summary>How do you protect an API from a DDoS attack? <span class="lvl">Interview</span></summary>
+<p>Layers: CloudFront takes the volume at the edge, Shield stops layer 3/4 floods, WAF adds rate-based rules and managed rules, the origin accepts only CloudFront, API Gateway has throttling and usage plans, and Auto Scaling absorbs the rest. Set billing alarms. With Shield Advanced you also get help from AWS and refunds for scaling costs.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/network.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

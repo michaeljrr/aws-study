@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitoring, IaC & operations | AWS Guide</title>
+<meta name="description" content="See what your system does, change it safely, and repeat everything from a file.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="ops">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Monitoring, IaC & operations</h1>
+<p class="lead">See what your system does, change it safely, and repeat everything from a file.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>Three habits make good operations: <b>observe</b> (metrics, logs, traces), <b>automate</b> (infrastructure as code), and <b>make small changes that you can undo</b>.</p>
+<h2>CloudWatch and friends</h2>
+<div class="table-wrap"><table><thead><tr><th>Tool</th><th>Answers</th><th>Example</th></tr></thead><tbody><tr><td><b>CloudWatch metrics</b></td><td>How much?</td><td>CPU 80%. EC2 every 5 min, <b>1 min</b> with detailed monitoring, 1 s for custom ones</td></tr><tr><td><b>CloudWatch alarms</b></td><td>Tell me when…</td><td>→ SNS, Auto Scaling, EC2 action. <b>Composite alarms</b> join several, so you get one message, not fifty</td></tr><tr><td><b>CloudWatch Logs</b></td><td>What did it say?</td><td>*Logs Insights* searches. *Metric filter* turns "ERROR" into a number. <b>Default retention: for ever</b>, so set one</td></tr><tr><td><b>X-Ray</b> / Application Signals</td><td>Where is the time lost?</td><td>A map of all services in one request. Uses OpenTelemetry</td></tr><tr><td><b>Synthetics</b></td><td>Does it work for a user, now?</td><td>A script opens your page every 5 minutes</td></tr><tr><td><b>CloudTrail</b></td><td>Who did it?</td><td>"Alice deleted the bucket at 14:03"</td></tr><tr><td><b>AWS Config</b></td><td>What changed?</td><td>"Port 22 was opened on Monday"</td></tr><tr><td><b>Health Dashboard</b></td><td>Is AWS the problem?</td><td>Events that touch *your* resources</td></tr><tr><td><b>Trusted Advisor</b></td><td>What could be better?</td><td>Cost, security, limits, performance, fault tolerance, operations</td></tr><tr><td><b>Managed Grafana / Prometheus</b></td><td>Dashboards and metrics for containers</td><td>You already use them</td></tr></tbody></table></div>
+<div class="callout warn"><span class="label">Trap</span><p>CloudWatch does <b>not</b> show EC2 <b>memory or disk space</b> without the <b>CloudWatch agent</b>. This is asked in nearly every exam.</p></div>
+<h2>Infrastructure as code</h2>
+<p><b>CloudFormation</b>: you write a template, AWS creates a <b>stack</b>. Same template, same result, every time. The service is free.</p>
+<pre><code>Resources:
+  Files:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    Properties:
+      VersioningConfiguration: { Status: Enabled }
+Outputs:
+  Name: { Value: !Ref Files }</code></pre>
+<div class="table-wrap"><table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td><b>Change set</b></td><td>Shows what will happen <b>before</b> you do it. Look for "Replacement: True"!</td></tr><tr><td><b>Rollback</b></td><td>If one resource fails, everything goes back</td></tr><tr><td><b>Drift detection</b></td><td>Finds changes made by hand</td></tr><tr><td><b>StackSets</b></td><td>One template in many accounts and Regions</td></tr><tr><td><b>DeletionPolicy</b></td><td>Retain or Snapshot: keep the data when the stack is deleted</td></tr><tr><td><b>Stack policy</b></td><td>Protects parts from updates</td></tr></tbody></table></div>
+<p><b>CDK</b>: write it in Python or TypeScript; it makes CloudFormation. <b>SAM</b>: short syntax for serverless apps. <b>Terraform</b>: not from AWS, works for many clouds. <b>Service Catalog</b>: ready, approved products that teams can start themselves.</p>
+<h2>CI/CD</h2>
+<div class="arch" data-arch="cicd"></div>
+<p><b>CodeBuild</b> builds and tests. <b>CodeDeploy</b> installs on EC2, ECS or Lambda. <b>CodePipeline</b> joins the steps. <b>CodeArtifact</b> stores packages. CodeCommit is AWS's Git service; many teams use GitHub with OIDC.</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-ops-canary">a canary release goes wrong and is taken back</a></p>
+<div class="anim" id="anim-ops-canary" data-anim="ops-canary"></div>
+<h2>Systems Manager (SSM)</h2>
+<p>For servers in AWS and on-premises, with an agent.</p>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>Does</th></tr></thead><tbody><tr><td><b>Session Manager</b></td><td>A shell without SSH, open ports or keys, and with a log</td></tr><tr><td><b>Patch Manager</b></td><td>Patches in a maintenance window</td></tr><tr><td><b>Run Command</b></td><td>One command on 500 servers</td></tr><tr><td><b>State Manager</b></td><td>Keeps a setting as it should be</td></tr><tr><td><b>Automation</b></td><td>Runbooks: "restart, snapshot, resize"</td></tr><tr><td><b>Parameter Store</b></td><td>Settings and simple secrets</td></tr><tr><td><b>Inventory</b></td><td>Which software is where?</td></tr></tbody></table></div>
+<p>Change Manager, Incident Manager and Application Manager <span class="old">old</span> are closed to new customers.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Session Manager does not show the server</td><td>Agent, <b>role</b> (<code>AmazonSSMManagedInstanceCore</code>), and a way to the SSM endpoints</td><td>Three needs</td></tr><tr><td>Alarm says <code>INSUFFICIENT_DATA</code></td><td>No values arrive</td><td>Decide how missing data counts</td></tr><tr><td>Stack update replaced the database</td><td>Some changes create a <b>new</b> resource</td><td>Change sets, <code>DeletionPolicy</code>, stack policy</td></tr><tr><td><code>UPDATE_ROLLBACK_FAILED</code></td><td>Somebody changed something by hand</td><td>Fix it, then "continue update rollback"</td></tr><tr><td>Logs cost more than the servers</td><td>Set retention, less debug logging, *Infrequent Access* class, or send to S3</td><td>Collecting costs more than storing</td></tr><tr><td>Same template in 60 accounts</td><td>StackSets</td><td>With Organizations, new accounts are included</td></tr><tr><td>Who opened port 22?</td><td>CloudTrail (who), Config (when and what)</td><td>Together they tell the story</td></tr><tr><td>Auto-repair a stopped service</td><td>Alarm → EventBridge → SSM Automation</td><td></td></tr><tr><td>Averages look good but users complain</td><td>Look at <b>p99</b>, not the average</td><td>One of 100 waits 10 s, and the average hides it</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>How do you create the same environment in three Regions? <span class="lvl">SAA</span></summary>
+<p>CloudFormation StackSets, or CDK/Terraform with the Region as a parameter. Keep names, AMI IDs and sizes in parameters or mappings. Copy AMIs and secrets to each Region first.</p>
+</details>
+<details class="qa"><summary>A website is slow. Walk me through it. <span class="lvl">Interview</span></summary>
+<p>"Who is affected, since when, what changed? I start with user-facing numbers: request rate, errors, <b>p99</b> latency (*RED*). Then follow one slow request in X-Ray to find the slow part. Then look at that part: CPU, connections, throttling (*USE*). If a deployment is the likely cause, <b>roll back first and study later</b>. At the end: a review without blame, and an alarm that would have found it earlier."</p>
+</details>
+<details class="qa"><summary>What makes a good alarm? <span class="lvl">Interview</span></summary>
+<p>It means that a user is hurt, or soon will be, and someone must act now. It has a link to a runbook. Everything else goes to a dashboard. Use error budgets (SLO) so that one failed request at 3 a.m. wakes nobody.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/ops.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

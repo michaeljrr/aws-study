@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S3 object storage | AWS Guide</title>
+<meta name="description" content="Store any file, any amount, for as long as you like. S3 is under almost every AWS design: websites, backups, data lakes, logs.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="s3">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>S3 object storage</h1>
+<p class="lead">Store any file, any amount, for as long as you like. S3 is under almost every AWS design: websites, backups, data lakes, logs.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>You put <b>objects</b> (files up to about 50 TB <span class="y26">2026</span>) in <b>buckets</b>. Each object has a <b>key</b> (its full name, such as <code>2026/12/photo.jpg</code>). There are no real folders; the <code>/</code> is only part of the name. S3 copies the data over at least 3 AZs, so it is <b>99.999999999% durable</b>: with 10 million objects, you lose one every 10,000 years on average.</p>
+<p>S3 is <b>strongly consistent</b>: after a successful write, every read sees the new version. (Old material that says "eventual consistency" is wrong since 2020.)</p>
+<div class="callout warn"><span class="label">Trap</span><p>S3 is not a disk. You cannot change the middle of a file, and you do not install software on it. For a mounted folder use EFS, FSx, or the new <b>S3 Files</b> <span class="y26">2026</span>, which shows a bucket as a shared file system.</p></div>
+<h2>Storage classes</h2>
+<div class="table-wrap"><table><thead><tr><th>Class</th><th>Availability</th><th>Zones</th><th>Minimum time</th><th>Getting data back</th><th>Use for</th></tr></thead><tbody><tr><td><b>Standard</b></td><td>99.99%</td><td>≥3</td><td>–</td><td>ms, no fee</td><td>Active data</td></tr><tr><td><b>Intelligent-Tiering</b></td><td>99.9%</td><td>≥3</td><td>–</td><td>ms, <b>no fee</b> (small fee per object for monitoring)</td><td><b>Unknown or changing access</b></td></tr><tr><td><b>Standard-IA</b></td><td>99.9%</td><td>≥3</td><td>30 days</td><td>ms, fee per GB</td><td>Monthly access, but fast when needed</td></tr><tr><td><b>One Zone-IA</b></td><td>99.5%</td><td><b>1</b></td><td>30 days</td><td>ms, fee per GB</td><td>Data you can create again</td></tr><tr><td><b>Express One Zone</b></td><td>99.95%</td><td><b>1</b></td><td>–</td><td><b>Single-digit ms</b></td><td>Very hot data, machine learning; *directory buckets*</td></tr><tr><td><b>Glacier Instant Retrieval</b></td><td>99.9%</td><td>≥3</td><td>90 days</td><td><b>ms</b>, higher fee</td><td>Archive read once a quarter: medical images</td></tr><tr><td><b>Glacier Flexible Retrieval</b></td><td>99.99%</td><td>≥3</td><td>90 days</td><td>1–5 min, 3–5 h, or 5–12 h (free)</td><td>Backups</td></tr><tr><td><b>Glacier Deep Archive</b></td><td>99.99%</td><td>≥3</td><td>180 days</td><td><b>12 h, or 48 h</b> (bulk)</td><td>Keep 7–10 years for the law. Cheapest</td></tr></tbody></table></div>
+<p>All classes have 11 nines of durability, but One Zone data is lost if that zone is destroyed. IA and Glacier Instant bill at least <b>128 KB</b> per object, so many tiny files are not cheaper there.</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-s3-lifecycle">one log file moving through the classes</a></p>
+<div class="anim" id="anim-s3-lifecycle" data-anim="s3-lifecycle"></div>
+<div class="callout tip"><span class="label">New in 2026</span><p>The old rule "an object must be 30 days in Standard before it can move to IA" was removed in July 2026. The 30-day <b>minimum charge</b> in IA still exists. Older exam questions may still use the first rule.</p></div>
+<h2>Versioning, locks and replication</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-s3-version">what really happens when you delete a file</a></p>
+<div class="anim" id="anim-s3-version" data-anim="s3-version"></div>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Feature</th><th>Detail</th></tr></thead><tbody><tr><td>Undo deletes and overwrites</td><td><b>Versioning</b></td><td>Can be paused, never removed. Old versions cost money</td></tr><tr><td>Nobody can delete, not even root</td><td><b>Object Lock, compliance mode</b></td><td>WORM. Needs versioning. *Governance* mode lets special users</td></tr><tr><td>Keep until a court case ends</td><td><b>Legal hold</b></td><td>No end date</td></tr><tr><td>Extra protection for deleting</td><td><b>MFA delete</b></td><td>Only root can turn it on</td></tr><tr><td>Copy to another Region</td><td><b>CRR</b></td><td>Compliance, distance, disaster recovery</td></tr><tr><td>Copy in the same Region</td><td><b>SRR</b></td><td>Another account, collecting logs</td></tr><tr><td>Copy within 15 minutes, guaranteed</td><td><b>Replication Time Control</b></td><td>With an SLA</td></tr><tr><td>Copy objects that already exist</td><td><b>S3 Batch Replication</b></td><td>Normal replication only copies <b>new</b> objects</td></tr><tr><td>One name for buckets in several Regions</td><td><b>Multi-Region Access Point</b></td><td>Sends to the closest copy, supports failover</td></tr></tbody></table></div>
+<p>Replication needs versioning on <b>both</b> buckets and a role. Delete markers are copied only if you choose it; deleting a specific version is never copied. It is not chained: A→B and B→C does not copy A to C.</p>
+<h2>Who can read it?</h2>
+<p>Buckets are <b>private</b>, and <b>Block Public Access</b> is on by default. Access is the sum of IAM policies, the <b>bucket policy</b>, and access points. ACLs are off for new buckets.</p>
+<pre><code>{ "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+  "Resource": ["arn:aws:s3:::my-bucket", "arn:aws:s3:::my-bucket/*"],
+  "Condition": { "Bool": { "aws:SecureTransport": "false" } } }</code></pre>
+<ul><li><b>Presigned URL</b>: a link that works for a limited time (max. 7 days) with the rights of the person who made it. The right answer for "let a user upload or download one file without going through our server".</li><li><b>Access points</b>: one name and policy per team, when the bucket policy becomes too long.</li><li><b>CORS</b>: needed when a web page from domain A loads files from the bucket's domain.</li></ul>
+<h3>Encryption</h3>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Who has the key</th><th>Choose when</th></tr></thead><tbody><tr><td><b>SSE-S3</b></td><td>S3</td><td>The default for all new objects, free</td></tr><tr><td><b>SSE-KMS</b></td><td>KMS key, yours if you like</td><td>You need <b>control, audit, or separate permission</b>. Turn on <b>Bucket Keys</b> to cut KMS costs by up to 99%</td></tr><tr><td><b>DSSE-KMS</b></td><td>KMS, two layers</td><td>Special government rules</td></tr><tr><td><b>SSE-C</b></td><td>You send the key with each request</td><td>Rare. <b>Turned off by default</b> on new buckets <span class="y26">2026</span></td></tr><tr><td><b>Client-side</b></td><td>You encrypt before the upload</td><td>AWS must never see the data</td></tr></tbody></table></div>
+<h2>Performance</h2>
+<ul><li>At least <b>3,500 writes and 11,000 reads per second per prefix</b> <span class="y26">2026</span> (it was 5,500 reads; older questions use that). Use more prefixes for more. Random names are not needed any more.</li><li><b>Multipart upload</b>: recommended from 100 MB, needed above 5 GB. Parts go in parallel, and a broken part is sent again alone. Add a lifecycle rule to <b>delete unfinished uploads</b>: they are invisible and cost money.</li><li><b>Byte-range requests</b>: download parts in parallel, or only the header.</li><li><b>Transfer Acceleration</b>: far uploads through the nearest edge location. Reads: use CloudFront.</li><li><code>503 Slow Down</code> means that you grew too fast on one prefix. Retry with backoff.</li></ul>
+<h2>More than files</h2>
+<ul><li><b>Event notifications</b> to Lambda, SQS, SNS or EventBridge when an object arrives. EventBridge has the best filters and many targets.</li><li><b>S3 Tables</b>: Apache Iceberg tables, managed. <b>S3 Vectors</b>: cheap vector search for AI. <b>S3 Metadata</b>: ask questions about your objects with SQL.</li><li><b>Storage Lens</b>: usage over all accounts. <b>Inventory</b>: a list of all objects. <b>Batch Operations</b>: do one thing to billions of objects.</li><li><b>Static website</b>: only HTTP on its own; use CloudFront for HTTPS.</li><li>S3 Select and Object Lambda <span class="old">old</span> are closed to new customers. Use Athena, or a Lambda function in front.</li></ul>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Bucket policy allows public read, still 403</td><td><b>Block Public Access</b> wins</td><td>Also check the account level</td></tr><tr><td>Cross-account upload, the owner cannot read it</td><td>Turn off ACLs (*bucket owner enforced*)</td><td>Before, the uploader owned the object</td></tr><tr><td>Cross-account read with SSE-KMS fails</td><td>Use a <b>customer managed key</b> and share it in the key policy</td><td>The AWS managed key <code>aws/s3</code> cannot be shared</td></tr><tr><td>Storage cost is higher than the size of the files</td><td>Old versions and unfinished multipart uploads</td><td>Lifecycle rules for both</td></tr><tr><td>Moved millions of 10 KB files to Glacier, bill went up</td><td>A fee for every transition, 128 KB minimum</td><td>Pack them first. S3 now skips small objects by default</td></tr><tr><td>Deleted from IA after 10 days</td><td>You pay for 30 days</td><td>Minimum duration</td></tr><tr><td>"Upload directly to S3 from a browser"</td><td>Presigned URL (or POST) + CORS</td><td>Do not give keys to a browser</td></tr><tr><td>"Data must never use the public internet"</td><td>Gateway endpoint + policy with <code>aws:SourceVpce</code></td><td></td></tr><tr><td>Same Lambda is triggered again and again</td><td>It writes to the bucket that triggers it</td><td>Write to another bucket or prefix. This loop can be very expensive</td></tr><tr><td>Changing the class for cheap reads: IA or Standard?</td><td>If you read more than about once a month, Standard</td><td>The retrieval fee eats the saving</td></tr><tr><td>Requester should pay for downloads</td><td><b>Requester Pays</b></td><td>The caller must be logged in to AWS</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>Durability or availability: what is the difference? <span class="lvl">CLF</span></summary>
+<p>Durability: will my file still exist? (11 nines.) Availability: can I read it right now? (99.99% for Standard, about 53 minutes a year without.) One Zone-IA has the same design durability, but no protection from losing the zone.</p>
+</details>
+<details class="qa"><summary>Users upload videos of 2 GB. The app servers are overloaded. What do you change? <span class="lvl">SAA</span></summary>
+<p>Stop sending the files through the servers. The app creates a <b>presigned multipart upload</b>, and the browser sends directly to S3. An S3 event starts the processing through SQS. The servers handle only small JSON requests.</p>
+</details>
+<details class="qa"><summary>How do you make sure that an S3 bucket never leaks data? <span class="lvl">Interview</span></summary>
+<p>Block Public Access at the <b>organisation</b> level with a policy, an SCP that denies switching it off, access only through roles, <code>aws:PrincipalOrgID</code> or an RCP so nobody outside can read, a VPC endpoint policy, KMS encryption as a second lock, CloudTrail <b>data events</b> on important buckets, Macie to find personal data, Access Analyzer for alerts.</p>
+</details>
+<details class="qa"><summary>Protect backups from ransomware. <span class="lvl">Interview</span></summary>
+<p>Versioning + Object Lock in compliance mode, copied to a <b>separate account</b> that has different admins, in another Region. Or AWS Backup with a <b>logically air-gapped vault</b>. An attacker with admin rights in production then still cannot delete them. And test a restore.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/compute.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

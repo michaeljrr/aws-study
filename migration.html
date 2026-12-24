@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migration & data transfer | AWS Guide</title>
+<meta name="description" content="How to bring servers, databases and terabytes to AWS without stopping the business.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="migration">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Migration & data transfer</h1>
+<p class="lead">How to bring servers, databases and terabytes to AWS without stopping the business.</p>
+<div class="meta-row" data-progress></div>
+<h2>The 7 Rs</h2>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Means</th><th>Example</th></tr></thead><tbody><tr><td><b>Rehost</b> ("lift and shift")</td><td>Move it as it is</td><td>VMware server → EC2 with MGN. Fast</td></tr><tr><td><b>Relocate</b></td><td>Move the whole platform</td><td>VMware cluster → Amazon EVS</td></tr><tr><td><b>Replatform</b> ("lift, tinker and shift")</td><td>Small improvements</td><td>MySQL on a server → RDS</td></tr><tr><td><b>Repurchase</b> ("drop and shop")</td><td>Buy a SaaS product</td><td>Own CRM → Salesforce</td></tr><tr><td><b>Refactor</b></td><td>Build it new for the cloud</td><td>Monolith → Lambda and DynamoDB. Most work, most gain</td></tr><tr><td><b>Retain</b></td><td>Leave it for now</td><td>It will be replaced next year</td></tr><tr><td><b>Retire</b></td><td>Switch it off</td><td>Often 10–20% of all servers!</td></tr></tbody></table></div>
+<p>Three phases: <b>Assess → Mobilize → Migrate and modernize</b>. *Migration Evaluator* makes the business case. <b>AWS Transform</b> uses AI agents for discovery, planning and for changing .NET, mainframe and VMware workloads. Application Discovery Service and Migration Hub <span class="old">old</span> are closed to new customers, but the exam lists still name them.</p>
+<h2>Which tool?</h2>
+<div class="arch" data-arch="moving"></div>
+<div class="table-wrap"><table><thead><tr><th>Moving…</th><th>Tool</th><th>Remember</th></tr></thead><tbody><tr><td>Whole <b>servers</b></td><td><b>AWS Transform MGN</b> (was Application Migration Service)</td><td>Copies disks all the time, short cutover</td></tr><tr><td><b>Databases</b></td><td><b>DMS</b></td><td>Same engine, or different engine with <b>schema conversion</b></td></tr><tr><td><b>Files</b> (NFS, SMB, HDFS, other clouds)</td><td><b>DataSync</b></td><td>Online, schedule, checks data, up to 10 Gbps per agent</td></tr><tr><td>Partners who use <b>SFTP</b>, FTPS, AS2</td><td><b>Transfer Family</b></td><td>They change nothing</td></tr><tr><td>Continuing use of both sides</td><td><b>Storage Gateway</b></td><td>A bridge, not a move</td></tr><tr><td>A lot of data, slow line</td><td><b>Data Transfer Terminal</b>: bring your disks to an AWS place; or a partner</td><td>See below</td></tr></tbody></table></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-dms-cdc">moving a live database with only two minutes of downtime</a></p>
+<div class="anim" id="anim-dms-cdc" data-anim="dms-cdc"></div>
+<h2>Online or offline?</h2>
+<p>Time = data ÷ speed. A full 1 Gbps line moves about <b>10 TB per day</b> in practice.</p>
+<div class="table-wrap"><table><thead><tr><th>Data</th><th>100 Mbps</th><th>1 Gbps</th><th>10 Gbps</th></tr></thead><tbody><tr><td>1 TB</td><td>1.2 days</td><td>3 hours</td><td>17 min</td></tr><tr><td>10 TB</td><td>12 days</td><td>1.2 days</td><td>3 hours</td></tr><tr><td>100 TB</td><td>4 months</td><td>12 days</td><td>1.2 days</td></tr><tr><td>1 PB</td><td>3+ years</td><td>4 months</td><td>12 days</td></tr></tbody></table></div>
+<p>(At 80% use of the line.) If it takes more than about a week, think about an offline way or a Direct Connect.</p>
+<div class="callout tip"><span class="label">New in 2026</span><p><b>Snowball Edge is not available to new customers</b> any more, and Snowcone and Snowmobile are gone. AWS now suggests DataSync, Data Transfer Terminal or partners. <b>In the exam</b>, "petabytes, weak internet, two weeks" still means <b>Snowball</b>, because the Snow Family is still on the SAA list.</p></div>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Oracle → Aurora PostgreSQL</td><td><b>Schema conversion</b> first, then DMS</td><td>DMS moves data, and only simple tables by itself</td></tr><tr><td>Database must stay online</td><td>DMS with <b>full load + CDC</b></td><td>Changes are copied until the switch</td></tr><tr><td>DataSync or Storage Gateway?</td><td>Move/copy = DataSync. <b>Use from the office with a cache</b> = Storage Gateway</td><td></td></tr><tr><td>100 TB through a 100 Mbps line</td><td>Offline</td><td>4 months otherwise</td></tr><tr><td>NFS → EFS every night</td><td>DataSync with a schedule</td><td>Only changes are copied</td></tr><tr><td>App has fixed IP addresses in its code</td><td>Bring your own IP, or a private range plus TGW NAT</td><td>Better: fix it with DNS</td></tr><tr><td>Old Windows Server licences</td><td>Dedicated Hosts or End-of-Support migration help</td><td>Check the licence rules</td></tr><tr><td>VMware, no time to change anything</td><td>Amazon <b>EVS</b></td><td>VMware Cloud on AWS is still in the exam list</td></tr><tr><td>Mainframe</td><td>AWS Transform for mainframe</td><td></td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>What is the difference between rehosting and refactoring? <span class="lvl">CLF</span></summary>
+<p>Rehosting moves the same server to EC2: quick, little risk, little gain. Refactoring changes the design to use managed or serverless services: slow, more risk, much more gain. Many companies rehost first, to leave the data centre in time, and refactor the important apps later.</p>
+</details>
+<details class="qa"><summary>Move 60 TB of files in one week. The line is 1 Gbps and half of it is in use. <span class="lvl">SAA</span></summary>
+<p>500 Mbps free ≈ 5 TB a day → 12 days: too slow. So offline (exam answer: Snowball; today: Data Transfer Terminal or a partner), then DataSync for what changed in the meantime.</p>
+</details>
+<details class="qa"><summary>How would you plan moving 300 applications? <span class="lvl">Interview</span></summary>
+<p>Discover and group them by dependency. Choose an R for each; retire what nobody uses. Build the landing zone first (accounts, network, security). Move <b>one small but real app</b> to learn. Then waves, each with a tested way back. The hard part is people and dependencies, not the copy tool.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/ops.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

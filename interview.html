@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview questions & answers | AWS Guide</title>
+<meta name="description" content="Read a question, answer out loud, then open it. The answers are short on purpose: about one minute each, as in a real interview.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="interview">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Interview questions & answers</h1>
+<p class="lead">Read a question, answer <b>out loud</b>, then open it. The answers are short on purpose: about one minute each, as in a real interview.</p>
+<div class="meta-row" data-progress></div>
+<h2>The interview in five parts</h2>
+<div class="table-wrap"><table><thead><tr><th>Part</th><th>They test</th><th>Prepare with</th></tr></thead><tbody><tr><td>Basics ("What is a VPC?")</td><td>Do you understand it, or did you learn it by heart?</td><td>The "idea in one minute" of each topic</td></tr><tr><td>Compare ("SQS or Kinesis?")</td><td>Trade-offs</td><td><a href="chooser.html#pairs-that-people-mix-up">Pairs that people mix up</a></td></tr><tr><td>Design ("Build a ticket shop")</td><td>Structure, questions, reasons</td><td><a href="designs.html">Eight designs</a></td></tr><tr><td>Debugging ("The site is slow")</td><td>A calm, logical way</td><td>The section below</td></tr><tr><td>Behaviour ("Tell me about a conflict")</td><td>How you work</td><td>STAR stories, at the end of this page</td></tr></tbody></table></div>
+<h2>General questions</h2>
+<details class="qa"><summary>Explain the cloud to your grandmother. <span class="lvl">Interview</span></summary>
+<p>"You do not buy a power station to have light. You plug in and pay for what you use. AWS does the same with computers." A simple picture shows that you really understand it.</p>
+</details>
+<details class="qa"><summary>Walk me through a request from the browser to the database and back. <span class="lvl">Interview</span></summary>
+<p>DNS (Route 53) → TLS to the closest CloudFront edge → WAF → cache? → ALB in public subnets → target chosen by path and health → app in a private subnet, with a role → cache → database. On each step you can name one thing that can fail and one that makes it faster.</p>
+</details>
+<details class="qa"><summary>What happens if I pull the plug of one data centre? <span class="lvl">Interview</span></summary>
+<p>Go through every layer: Route 53 and CloudFront are global. The ALB stops sending to that zone. The Auto Scaling group replaces the servers, and enough others were running. Aurora or Multi-AZ fails over. NAT is regional or one per zone. S3, SQS and DynamoDB use several zones already. <b>What would not survive</b>: anything on a single EC2 server or one normal EBS volume.</p>
+</details>
+<details class="qa"><summary>How do you make a system 10 times larger? <span class="lvl">Interview</span></summary>
+<p>Find the bottleneck by a load test; do not guess. Then: stateless servers, caching at each level, asynchronous work through queues, read replicas, partitioning of data. Then check <b>quotas</b>, since these stop many teams. "At ten times the size the design may be a different one, and that is fine."</p>
+</details>
+<details class="qa"><summary>Serverless or servers: what is cheaper? <span class="lvl">Interview</span></summary>
+<p>It depends on use. Lambda costs nothing when idle, but a CPU that is busy all day costs several times more there than on EC2 or Fargate. Add the salaries: a cheaper server that needs a person on call is not cheaper.</p>
+</details>
+<details class="qa"><summary>How do you avoid vendor lock-in? <span class="lvl">Interview</span></summary>
+<p>"Total independence is expensive, so I choose where it matters. Containers, PostgreSQL, Kafka and Terraform are easy to move. For DynamoDB or Step Functions I accept the lock-in, if the gain is large. The biggest lock-in is usually the <b>data</b> and the knowledge of the team."</p>
+</details>
+<details class="qa"><summary>What is eventual consistency? When is it a problem? <span class="lvl">Interview</span></summary>
+<p>After a write, some readers see the old value for a short time. No problem: number of likes, product descriptions. A problem: account balance, last ticket. Then use strong reads, conditional writes, or read from the primary. <b>CAP</b> in one line: when the network between copies is broken, choose between an error (consistency) and perhaps old data (availability).</p>
+</details>
+<details class="qa"><summary>How do you deploy without downtime, including a database change? <span class="lvl">Interview</span></summary>
+<p>Rolling, blue/green or canary for the code, with automatic rollback by alarms. For the database <b>expand and contract</b>: add first, write both, move data, read new, remove old. Never change and deploy in one step.</p>
+</details>
+<h2>Debugging questions</h2>
+<p>Use the same method each time: <b>what exactly, since when, for whom, what changed? → divide the path in half → prove it with data → repair → prevent.</b></p>
+<details class="qa"><summary>Users get 5xx errors from the load balancer. <span class="lvl">Interview</span></summary>
+<p>Is it ELB 5xx or target 5xx (two different metrics)? <b>503</b>: no healthy targets → health check, security group, failed deployment. <b>502</b>: the app closed the connection → crash, keep-alive shorter than the ALB's. <b>504</b>: the app is slow → database, external API. Target 5xx: read the app logs. If it started after a deployment, roll back first.</p>
+</details>
+<details class="qa"><summary>The Lambda function works in the console but not from API Gateway. <span class="lvl">Interview</span></summary>
+<p>Permission for API Gateway to call it; the response format (<code>statusCode</code>, <code>body</code> as a string); the 29-second limit; CORS; the event looks different. The API Gateway execution log shows which one.</p>
+</details>
+<details class="qa"><summary>The bill doubled this month. <span class="lvl">Interview</span></summary>
+<p>Cost Explorer: group by service → by usage type → by account or tag; daily view to see <b>which day</b> it began. Usual suspects: NAT gateway data, cross-AZ traffic, CloudWatch Logs, forgotten GPUs or databases, old S3 versions, a Lambda loop, stolen keys (look at unknown Regions). Then fix it, and set an anomaly alarm.</p>
+</details>
+<details class="qa"><summary>Two services in different VPCs cannot talk to each other. <span class="lvl">Interview</span></summary>
+<p>Overlapping addresses? Connection (peering or TGW) active? Routes on <b>both</b> sides? Security groups on both ends? NACLs with ephemeral ports? DNS answers the private address? Then Reachability Analyzer and flow logs: REJECT means a firewall, nothing at all means routing.</p>
+</details>
+<details class="qa"><summary>An SQS queue keeps growing. <span class="lvl">Interview</span></summary>
+<p>Are more messages coming in, or fewer going out? Look at <code>ApproximateAgeOfOldestMessage</code>, errors of the workers, throttling, the database behind them. A bad message that always comes back → DLQ. Add workers only if the thing behind them can take it.</p>
+</details>
+<details class="qa"><summary>A site is slow only in Asia. <span class="lvl">Interview</span></summary>
+<p>Distance: the origin is in the US. CloudFront for static content, and also for dynamic requests (faster TLS). Check the cache hit ratio at Asian edges. If data must be near: Aurora Global Database readers or DynamoDB global tables in Singapore or Tokyo, with latency routing.</p>
+</details>
+<h2>Behaviour questions</h2>
+<p>Amazon asks about its <b>Leadership Principles</b> in every interview, and other companies ask similar things. Use <b>STAR</b>: <b>S</b>ituation, <b>T</b>ask, <b>A</b>ction (what *you* did, most of the time), <b>R</b>esult (with a number) and what you learned. Prepare 6 to 8 true stories; each can serve several questions.</p>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>Principle behind it</th></tr></thead><tbody><tr><td>Tell me about a time you went further for a customer</td><td>Customer Obsession</td></tr><tr><td>…you did something that was not your job</td><td>Ownership</td></tr><tr><td>…you made something simpler</td><td>Invent and Simplify</td></tr><tr><td>…you decided with little information</td><td>Bias for Action; Are Right, A Lot</td></tr><tr><td>…you disagreed with your manager</td><td>Have Backbone; Disagree and Commit</td></tr><tr><td>…you found the real cause of a problem</td><td>Dive Deep</td></tr><tr><td>…you missed a deadline or failed</td><td>Deliver Results; Earn Trust</td></tr><tr><td>…you learned something quickly</td><td>Learn and Be Curious</td></tr><tr><td>…you did more with less</td><td>Frugality</td></tr><tr><td>…you raised the quality of a team</td><td>Insist on the Highest Standards; Hire and Develop the Best</td></tr></tbody></table></div>
+<p>The others are Think Big, Strive to be Earth's Best Employer, and Success and Scale Bring Broad Responsibility.</p>
+<p><b>Questions that you can ask them</b>: What does a normal week look like? What was the last big incident, and what changed after it? How do you decide between building and buying? What would a great first six months be?</p>
+<h2>All questions from the topic pages</h2>
+<h3>Cloud basics & global infrastructure <a class="small" href="cloud.html">open topic</a></h3>
+<details class="qa"><summary>What is the difference between high availability and fault tolerance? <span class="lvl">CLF</span></summary>
+<p>High availability means that a failure causes at most a short interruption: RDS Multi-AZ fails over in one or two minutes. Fault tolerance means users notice nothing, because enough extra capacity is already running. Fault tolerance costs more, so ask how much downtime is acceptable before you choose.</p>
+</details>
+<details class="qa"><summary>Why use three Availability Zones and not two? <span class="lvl">SAA</span></summary>
+<p>Two reasons. Cost: to survive one lost zone, two zones need 100% spare capacity, three need only 50%. Quorum: systems that vote (such as etcd, Kafka or Aurora storage) need a majority after a failure, which two locations cannot give.</p>
+</details>
+<details class="qa"><summary>An entire Region goes down. What happens to your application? <span class="lvl">Interview</span></summary>
+<p>Say honestly what you designed for. "It is Multi-AZ, so a Region failure takes us down. Our backups are copied to a second Region, and we can rebuild with our templates in about four hours. The business accepted that because active/active would double the cost." A clear <b>RTO, RPO and price</b> is a better answer than "we use many Regions".</p>
+</details>
+<details class="qa"><summary>When would you <b>not</b> use the cloud? <span class="lvl">Interview</span></summary>
+<p>Steady, very large and predictable workloads can be cheaper on your own hardware. So can systems with huge data transfer out. Some data must stay in a place without a Region, and some machines need microsecond latency to a factory floor. Mention Outposts and hybrid designs as the middle way.</p>
+</details>
+<h3>IAM, accounts & organisations <a class="small" href="iam.html">open topic</a></h3>
+<details class="qa"><summary>What should you do with the root user? <span class="lvl">CLF</span></summary>
+<p>Turn on MFA (AWS now requires it), delete any access keys, and use it only for the few tasks that need root, such as closing the account or changing the account email. For daily work use Identity Center or a role.</p>
+</details>
+<details class="qa"><summary>An application on EC2 needs to read from S3. How do you give access? <span class="lvl">SAA</span></summary>
+<p>Create a role with only the actions and the bucket that it needs, and attach it with an instance profile. The SDK gets temporary keys from the metadata service and renews them itself. Require <b>IMDSv2</b>, so that a bug in the app (SSRF) cannot easily steal those keys. Never put keys on the server.</p>
+</details>
+<details class="qa"><summary>Explain how you would investigate an Access Denied error. <span class="lvl">Interview</span></summary>
+<p>"First I read the message: newer messages say *which type of policy* denied it. Then: (1) Am I who I think I am? <code>aws sts get-caller-identity</code>. (2) Is there an explicit Deny in the identity policy, the resource policy or an SCP? (3) Is there an Allow for this exact action and ARN? (4) Is a boundary or session policy in the way? (5) Does the resource use KMS? (6) Do conditions fail, such as MFA, source IP or VPC endpoint? CloudTrail shows the request, and the policy simulator lets me test it."</p>
+</details>
+<details class="qa"><summary>How would you give 500 engineers access to 80 accounts? <span class="lvl">Interview</span></summary>
+<p>Identity Center connected to the company's identity provider, with groups created there and synchronised by SCIM. A few permission sets (read-only, developer, admin), each assigned to group + account. Short sessions, MFA at the identity provider, and SCPs as guardrails. When a person leaves, disabling one login removes access everywhere. Add an emergency "break glass" role with an alarm on its use.</p>
+</details>
+<details class="qa"><summary>What does least privilege mean in practice? <span class="lvl">Interview</span></summary>
+<p>Nobody writes the perfect policy on day one. Start with a narrow policy, use Access Analyzer to generate one from real activity, remove what "last accessed" shows as unused, and repeat. Put broad limits in SCPs, so that a mistake in one role stays small.</p>
+</details>
+<h3>VPC networking <a class="small" href="vpc.html">open topic</a></h3>
+<details class="qa"><summary>Design the network for a web app with a database. <span class="lvl">SAA</span></summary>
+<p>"One VPC, /16, at least two AZs. In each AZ three subnets: public for the load balancer, private for the app, isolated for the database. Outbound traffic goes through NAT, and S3 traffic through a gateway endpoint. Security groups are chained: load balancer → app → database. No bastion; Session Manager instead. Flow logs are on." Draw it while you speak.</p>
+</details>
+<details class="qa"><summary>What is the difference between a security group and a NACL? Why have both? <span class="lvl">Interview</span></summary>
+<p>Say stateful/stateless, instance/subnet, allow-only/allow-and-deny. Then give the opinion: security groups do 95% of the work; NACLs are a broad second layer, useful for a quick block or for a rule that no team can weaken by mistake.</p>
+</details>
+<details class="qa"><summary>A private EC2 instance cannot reach the internet. Debug it. <span class="lvl">Interview</span></summary>
+<p>Follow the packet: route table of the subnet → does <code>0.0.0.0/0</code> go to a NAT gateway? → is the NAT available, with an Elastic IP, in a subnet with a route to the IGW? → security group outbound → NACL in both directions, on both subnets → DNS → the proxy or OS firewall. Then use Reachability Analyzer and flow logs to prove it.</p>
+</details>
+<details class="qa"><summary>How would you connect 50 VPCs in 3 Regions? <span class="lvl">Interview</span></summary>
+<p>One Transit Gateway in each Region, peered with each other. Separate TGW route tables for prod, dev and shared services, so dev cannot reach prod. Central egress and inspection VPC if security wants one place to look. IPAM so ranges never overlap. For a managed global version, name <b>Cloud WAN</b>. With full-mesh peering you would need 1,225 connections.</p>
+</details>
+<h3>Connecting networks (hybrid) <a class="small" href="hybrid.html">open topic</a></h3>
+<details class="qa"><summary>A company moves 20 TB every night to AWS and complains about changing speeds. What do you suggest? <span class="lvl">SAA</span></summary>
+<p>Direct Connect. 20 TB in 8 hours needs about 5.6 Gbps, so a 10 Gbps line. Add a VPN as a cheap backup, or a second DX location if the nightly job is critical. While waiting for the line, start with a VPN and DataSync.</p>
+</details>
+<details class="qa"><summary>Peering, Transit Gateway, or PrivateLink? <span class="lvl">Interview</span></summary>
+<p>"Ask what must be reachable. The whole network, two VPCs: peering. Many networks: Transit Gateway. Only one service, especially from another company or with overlapping addresses: PrivateLink, since it exposes one port and not a network."</p>
+</details>
+<details class="qa"><summary>How do you make hybrid connectivity highly available? <span class="lvl">Interview</span></summary>
+<p>Remove every single point: two routers, two providers, two DX locations, two VPN tunnels, BGP for automatic failover. Then <b>test it</b> by turning one off. AWS has a failover test for DX. Many "redundant" lines share the same cable under the street.</p>
+</details>
+<h3>DNS, CDN & edge <a class="small" href="edge.html">open topic</a></h3>
+<details class="qa"><summary>A static website on S3 must be fast worldwide, private, and use HTTPS with your own domain. <span class="lvl">SAA</span></summary>
+<p>CloudFront in front of a <b>private</b> bucket with OAC, an ACM certificate in us-east-1, and a Route 53 alias record to the distribution. Block Public Access stays on. S3 website hosting alone has no HTTPS for your own domain.</p>
+</details>
+<details class="qa"><summary>What happens when you type a URL and press Enter? <span class="lvl">Interview</span></summary>
+<p>Browser cache → resolver → Route 53 gives an address → TCP and TLS to the closest CloudFront edge → WAF rules → cache hit? Answer immediately. Miss? → origin over the AWS network → ALB → target → database → back, and the edge keeps a copy. Add one detail that you know well, such as TLS or cache headers. The interviewer is looking for depth somewhere.</p>
+</details>
+<details class="qa"><summary>How do you protect an API from a DDoS attack? <span class="lvl">Interview</span></summary>
+<p>Layers: CloudFront takes the volume at the edge, Shield stops layer 3/4 floods, WAF adds rate-based rules and managed rules, the origin accepts only CloudFront, API Gateway has throttling and usage plans, and Auto Scaling absorbs the rest. Set billing alarms. With Shield Advanced you also get help from AWS and refunds for scaling costs.</p>
+</details>
+<h3>EC2 <a class="small" href="ec2.html">open topic</a></h3>
+<details class="qa"><summary>How do you choose between EC2, containers and Lambda? <span class="lvl">SAA</span></summary>
+<p>"I start from the operational load and the shape of the work. Short, event-driven work with quiet times: Lambda. A long-running service in a container: ECS on Fargate. Special hardware, a licence, OS access, or very steady high load: EC2. I choose the most managed option that meets the needs." See the <a href="chooser.html">chooser</a>.</p>
+</details>
+<details class="qa"><summary>How would you cut an EC2 bill of $100,000 a month? <span class="lvl">Interview</span></summary>
+<p>Order matters. (1) <b>Turn off</b> what nobody uses: old test servers, nights and weekends. (2) <b>Right-size</b> with Compute Optimizer. (3) Move to <b>Graviton</b> and new generations. (4) <b>Spot</b> for stateless and batch. (5) Only then buy <b>Savings Plans</b> for what is left, or you commit to the waste. Give each step an owner and tags.</p>
+</details>
+<details class="qa"><summary>An EC2 web server is slow. What do you check? <span class="lvl">Interview</span></summary>
+<p>CPU, then CPU credits; memory (agent) and swapping; EBS IOPS, throughput, queue length and gp2 burst credits; network limits of the instance type; then the app: slow database queries and connection pools. Compare with when it was good: what was deployed?</p>
+</details>
+<h3>Load balancing & auto scaling <a class="small" href="scaling.html">open topic</a></h3>
+<details class="qa"><summary>An app keeps user sessions in memory. How do you make it scale? <span class="lvl">SAA</span></summary>
+<p>Make the servers stateless: sessions to ElastiCache (fast) or DynamoDB (serverless, with TTL), uploads to S3, logs to CloudWatch. Then any server can answer any user, and servers can die. Sticky sessions are a short-term fix only.</p>
+</details>
+<details class="qa"><summary>A ticket sale starts at 10:00 and traffic jumps 50× in one minute. Design for it. <span class="lvl">Interview</span></summary>
+<p>"Auto Scaling cannot react in one minute, so I prepare: scheduled scaling before 10:00, and I ask AWS to plan load balancer capacity (LCU reservation). CloudFront serves everything static, plus a waiting-room page. Orders go into SQS, so the database gets a steady flow. The number of tickets is protected with a DynamoDB conditional write, so none is sold twice. And I run a load test before."</p>
+</details>
+<details class="qa"><summary>Which metric would you scale queue workers on? <span class="lvl">Interview</span></summary>
+<p>Backlog per instance: visible messages ÷ running workers, with a target from "how long may a message wait ÷ time for one message". CPU is misleading: a worker waiting for a slow API has low CPU and a long queue.</p>
+</details>
+<h3>S3 object storage <a class="small" href="s3.html">open topic</a></h3>
+<details class="qa"><summary>Durability or availability: what is the difference? <span class="lvl">CLF</span></summary>
+<p>Durability: will my file still exist? (11 nines.) Availability: can I read it right now? (99.99% for Standard, about 53 minutes a year without.) One Zone-IA has the same design durability, but no protection from losing the zone.</p>
+</details>
+<details class="qa"><summary>Users upload videos of 2 GB. The app servers are overloaded. What do you change? <span class="lvl">SAA</span></summary>
+<p>Stop sending the files through the servers. The app creates a <b>presigned multipart upload</b>, and the browser sends directly to S3. An S3 event starts the processing through SQS. The servers handle only small JSON requests.</p>
+</details>
+<details class="qa"><summary>How do you make sure that an S3 bucket never leaks data? <span class="lvl">Interview</span></summary>
+<p>Block Public Access at the <b>organisation</b> level with a policy, an SCP that denies switching it off, access only through roles, <code>aws:PrincipalOrgID</code> or an RCP so nobody outside can read, a VPC endpoint policy, KMS encryption as a second lock, CloudTrail <b>data events</b> on important buckets, Macie to find personal data, Access Analyzer for alerts.</p>
+</details>
+<details class="qa"><summary>Protect backups from ransomware. <span class="lvl">Interview</span></summary>
+<p>Versioning + Object Lock in compliance mode, copied to a <b>separate account</b> that has different admins, in another Region. Or AWS Backup with a <b>logically air-gapped vault</b>. An attacker with admin rights in production then still cannot delete them. And test a restore.</p>
+</details>
+<h3>EBS, EFS, FSx & hybrid storage <a class="small" href="disks.html">open topic</a></h3>
+<details class="qa"><summary>WordPress runs on several servers, and uploaded images appear only on some of them. <span class="lvl">SAA</span></summary>
+<p>Each server saves uploads on its own EBS disk. Put uploads on <b>EFS</b>, which all servers mount, or better in <b>S3</b> with CloudFront by using a plug-in. Then the servers are stateless and can scale.</p>
+</details>
+<details class="qa"><summary>EBS or instance store for a database? <span class="lvl">Interview</span></summary>
+<p>EBS by default: it survives a stop, has snapshots, and can move to another server. Instance store is faster and has no network in between, so it fits systems that copy data themselves (Cassandra, a cache, Kafka). You must be able to lose any node.</p>
+</details>
+<details class="qa"><summary>How do you know that your backups work? <span class="lvl">Interview</span></summary>
+<p>Only a <b>restore</b> proves it. Do it automatically every month (AWS Backup restore testing), check the data, measure the time and compare it with the RTO. Keep one copy in another account that production admins cannot delete.</p>
+</details>
+<h3>RDS & Aurora <a class="small" href="rds.html">open topic</a></h3>
+<details class="qa"><summary>RDS or DynamoDB? <span class="lvl">SAA</span></summary>
+<p>Ask: do you know the queries? Do you need joins and ad-hoc reports? How big will it be? Relational for complex relations, transactions over many tables and unknown questions. DynamoDB for simple key access at any scale, with no maintenance. "I start with PostgreSQL unless I have a clear reason" is an honest and good answer.</p>
+</details>
+<details class="qa"><summary>The database is the bottleneck. What do you do, in order? <span class="lvl">Interview</span></summary>
+<p>(1) Measure: top queries, waits. (2) Indexes and bad queries: most problems end here. (3) Connection pooling. (4) Cache hot reads in ElastiCache. (5) Read replicas for reports. (6) Bigger instance. (7) Move some tables, such as sessions or events, to DynamoDB. (8) Shard, as the last choice, because joins and transactions across shards are painful.</p>
+</details>
+<details class="qa"><summary>How do you change a big table without downtime? <span class="lvl">Interview</span></summary>
+<p><b>Expand and contract</b>: add the new column (nullable) → deploy code that writes both → fill old rows in small batches → deploy code that reads the new one → remove the old column. Every step works with the version before it, so you can roll back at any time.</p>
+</details>
+<h3>DynamoDB, caches & other databases <a class="small" href="nosql.html">open topic</a></h3>
+<details class="qa"><summary>An online shop's product page reads the database 50,000 times per second. Improve it. <span class="lvl">SAA</span></summary>
+<p>Most reads are the same few products. CloudFront for the page and images, ElastiCache for product data with a TTL and deletion on change, read replicas for the rest. Then say what happens when the cache is empty: warm it before the sale.</p>
+</details>
+<details class="qa"><summary>Design a DynamoDB table for a chat app. <span class="lvl">Interview</span></summary>
+<p>List the queries: (1) messages of a chat, newest first; (2) chats of a user. Partition key <code>CHAT#id</code>, sort key <code>MSG#timestamp#id</code> for (1). Items with <code>USER#id</code> + <code>CHAT#id</code>, or a GSI, for (2). Very active groups: add a time bucket to the key (<code>CHAT#7#2026-12</code>). TTL if messages expire. Streams push notifications.</p>
+</details>
+<details class="qa"><summary>How do you keep cache and database consistent? <span class="lvl">Interview</span></summary>
+<p>You cannot do it perfectly without a high price. Common: update the database, then <b>delete</b> the key (do not write the new value: two writers can arrive in the wrong order), and always set a TTL as a safety net. For stronger needs, delete keys from the change stream, or do not cache this data. State which staleness the product accepts.</p>
+</details>
+<h3>Lambda, API Gateway & Step Functions <a class="small" href="serverless.html">open topic</a></h3>
+<details class="qa"><summary>An API call starts a report that takes 10 minutes. The client gets a timeout. Fix it. <span class="lvl">SAA</span></summary>
+<p>Make it asynchronous. API Gateway puts a message in SQS (or starts Step Functions) and returns a job ID with 202. A worker creates the report, saves it to S3 and updates the status in DynamoDB. The client asks for the status, or gets a WebSocket message or an email with a presigned URL.</p>
+</details>
+<details class="qa"><summary>When is Lambda the wrong choice? <span class="lvl">Interview</span></summary>
+<p>Steady high traffic (price), very low and constant latency needs, long or stateful connections, more than 10 GB of memory, special hardware or OS access, and existing large apps that expect to run all the time. Then use containers. Say the crossover: at constant load, a small Fargate task is often several times cheaper.</p>
+</details>
+<details class="qa"><summary>What does idempotent mean, and how do you build it? <span class="lvl">Interview</span></summary>
+<p>Doing it twice has the same result as once. The client sends an <b>idempotency key</b>. The function writes the key to DynamoDB with "only if it does not exist". If the write fails, the work was already done: return the saved result. Let the key expire with TTL. The library *Powertools for AWS Lambda* has this built in.</p>
+</details>
+<h3>Containers: ECS, EKS & Fargate <a class="small" href="containers.html">open topic</a></h3>
+<details class="qa"><summary>ECS or EKS? <span class="lvl">SAA</span></summary>
+<p>"Do you have a reason for Kubernetes: experience, tools, several clouds? Then EKS. If not, ECS on Fargate: no control plane to upgrade, and simple IAM." Mention that EKS versions must be upgraded about once a year; that is work.</p>
+</details>
+<details class="qa"><summary>Monolith or microservices? <span class="lvl">Interview</span></summary>
+<p>Start with a well-organised monolith. Split when teams block each other, or when one part needs different scaling. Microservices add network errors, tracing, versions and data consistency problems. "Microservices solve an organisation problem, and they create technical problems" is a mature answer.</p>
+</details>
+<details class="qa"><summary>A container service works on your laptop but not on Fargate. What do you check? <span class="lvl">Interview</span></summary>
+<p>CPU architecture first (an ARM image from a Mac on x86 gives <code>exec format error</code>), then the port and <code>0.0.0.0</code> instead of <code>localhost</code>, environment variables and secrets, the roles, the security group, the memory limit, and the logs. <code>ecs exec</code> opens a shell in a running task.</p>
+</details>
+<h3>Queues, events & streams <a class="small" href="messaging.html">open topic</a></h3>
+<details class="qa"><summary>An order service loses orders during sales because the database cannot keep up. Fix it. <span class="lvl">SAA</span></summary>
+<p>Put an SQS queue between them. The API saves the order as a message and answers at once. Workers read with a speed that the database can handle, and scale on backlog. Failed orders go to a DLQ with an alarm. Tell the interviewer the price: the user now gets "order received", not "order confirmed".</p>
+</details>
+<details class="qa"><summary>SQS or Kinesis? <span class="lvl">Interview</span></summary>
+<p>"Is it a <b>task</b> or a <b>fact</b>? A task is done once and forgotten: SQS, easy scaling, retry per message. A fact, such as a click, is read by several systems, in order, perhaps again next month: Kinesis or Kafka." With Kinesis a bad record blocks a shard; with SQS it blocks nothing.</p>
+</details>
+<details class="qa"><summary>Can you have exactly-once delivery? <span class="lvl">Interview</span></summary>
+<p>Not over a network in general: if the confirmation is lost, the sender must try again or risk a loss. What you can have is <b>at-least-once delivery + idempotent processing = effectively once</b>. SQS FIFO removes copies for 5 minutes; after that you still need your own check.</p>
+</details>
+<h3>Analytics & data lakes <a class="small" href="data.html">open topic</a></h3>
+<details class="qa"><summary>Clickstream of 1 TB a day. The team wants daily reports and as little work as possible. <span class="lvl">SAA</span></summary>
+<p>Kinesis Data Streams (or direct) → <b>Data Firehose</b> converts to Parquet and writes to S3 by date → Glue Data Catalog → Athena → Amazon Quick. No servers. If many people use the reports all day, load the summary into Redshift Serverless.</p>
+</details>
+<details class="qa"><summary>Data lake, data warehouse, lakehouse: what is the difference? <span class="lvl">Interview</span></summary>
+<p>Lake: all raw data in cheap files, schema when you read. Warehouse: clean tables, schema when you write, fast. Lakehouse: tables with transactions (<b>Iceberg</b>) directly on S3, so many engines share one copy. The trend is towards the third.</p>
+</details>
+<details class="qa"><summary>A daily pipeline produced wrong numbers. How do you prevent that? <span class="lvl">Interview</span></summary>
+<p>Checks on the data (Glue Data Quality): number of rows, nulls, ranges. Keep the raw data unchanged, so you can run it again. Make each job idempotent: overwrite one partition, never append. Alarm on late data. Record where each number comes from.</p>
+</details>
+<h3>AI & machine learning <a class="small" href="ai.html">open topic</a></h3>
+<details class="qa"><summary>A company wants subtitles for its videos in five languages. Which services? <span class="lvl">CLF</span></summary>
+<p>Transcribe (speech to text), then Translate. Add Polly if they also want spoken versions. Start it with an S3 event and Step Functions.</p>
+</details>
+<details class="qa"><summary>Design a support chatbot that answers from 10,000 company documents. <span class="lvl">Interview</span></summary>
+<p>Documents in S3 → Knowledge Base (split, embed, vector store). The question goes to API Gateway → Lambda → search, with a <b>filter for what this user may see</b> → model with the passages → answer with links. Guardrails for personal data. Save questions and feedback. Measure quality with a fixed set of questions before each change. When unsure, hand over to a person. Name cost and delay: stream the answer, cache, use a small model for simple questions.</p>
+</details>
+<h3>Encryption & security services <a class="small" href="security.html">open topic</a></h3>
+<details class="qa"><summary>What is the difference between GuardDuty, Inspector and Macie? <span class="lvl">CLF</span></summary>
+<p>GuardDuty watches behaviour: "this server talks to a known bad address". Inspector looks for weak points before an attack: "this package has a known hole". Macie finds sensitive data in S3: "this bucket has passport numbers".</p>
+</details>
+<details class="qa"><summary>How do you store and change a database password? <span class="lvl">SAA</span></summary>
+<p>Secrets Manager with automatic rotation for RDS. The app has a role that may read this one secret and asks for it at start, with a short cache. For RDS and Aurora you can avoid passwords completely with IAM authentication.</p>
+</details>
+<details class="qa"><summary>You get an alarm: an EC2 instance is mining cryptocurrency. What do you do? <span class="lvl">Interview</span></summary>
+<p>(1) <b>Contain</b>: change to an isolation security group, revoke the role's sessions. (2) <b>Keep evidence</b>: memory and disk snapshots, tags. (3) <b>Understand</b>: CloudTrail, flow logs, Detective: how did they get in, what else did the role touch? (4) <b>Remove</b>: replace from a clean image, fix the hole, rotate secrets. (5) <b>Learn</b>: IMDSv2, smaller role, SCP, an automatic response next time. Look at <b>all Regions</b>, since miners like the ones that you never use.</p>
+</details>
+<details class="qa"><summary>How do you secure a new AWS account on the first day? <span class="lvl">Interview</span></summary>
+<p>Root MFA, no root keys, Organizations or Control Tower with SCPs, Identity Center instead of IAM users, CloudTrail in all Regions to a log account, GuardDuty and Security Hub on, Block Public Access, EBS encryption by default, budgets with alarms, default VPCs deleted.</p>
+</details>
+<h3>Monitoring, IaC & operations <a class="small" href="ops.html">open topic</a></h3>
+<details class="qa"><summary>How do you create the same environment in three Regions? <span class="lvl">SAA</span></summary>
+<p>CloudFormation StackSets, or CDK/Terraform with the Region as a parameter. Keep names, AMI IDs and sizes in parameters or mappings. Copy AMIs and secrets to each Region first.</p>
+</details>
+<details class="qa"><summary>A website is slow. Walk me through it. <span class="lvl">Interview</span></summary>
+<p>"Who is affected, since when, what changed? I start with user-facing numbers: request rate, errors, <b>p99</b> latency (*RED*). Then follow one slow request in X-Ray to find the slow part. Then look at that part: CPU, connections, throttling (*USE*). If a deployment is the likely cause, <b>roll back first and study later</b>. At the end: a review without blame, and an alarm that would have found it earlier."</p>
+</details>
+<details class="qa"><summary>What makes a good alarm? <span class="lvl">Interview</span></summary>
+<p>It means that a user is hurt, or soon will be, and someone must act now. It has a link to a runbook. Everything else goes to a dashboard. Use error budgets (SLO) so that one failed request at 3 a.m. wakes nobody.</p>
+</details>
+<h3>Resilience & disaster recovery <a class="small" href="resilience.html">open topic</a></h3>
+<details class="qa"><summary>RTO 4 hours, RPO 1 hour, lowest cost. What do you choose? <span class="lvl">SAA</span></summary>
+<p>Backup and restore: hourly backups copied to another Region, infrastructure as code, and AMIs already copied. Check that the restore of your largest database really takes less than 4 hours; if not, move to pilot light.</p>
+</details>
+<details class="qa"><summary>Would you build it active/active in two Regions? <span class="lvl">Interview</span></summary>
+<p>"Only if the business needs it. It costs about double, and the difficult part is <b>data</b>: two people can change the same thing in two Regions. I would make users 'live' in one Region, or use DynamoDB global tables or Aurora DSQL. For most companies Multi-AZ plus a tested warm standby is the better deal."</p>
+</details>
+<details class="qa"><summary>Tell me about a failure and what you learned. <span class="lvl">Interview</span></summary>
+<p>Prepare a true story: situation → what users saw → how you found it → quick fix → <b>real cause</b> → what you changed so that it cannot happen again. Do not blame people. Give numbers.</p>
+</details>
+<h3>Migration & data transfer <a class="small" href="migration.html">open topic</a></h3>
+<details class="qa"><summary>What is the difference between rehosting and refactoring? <span class="lvl">CLF</span></summary>
+<p>Rehosting moves the same server to EC2: quick, little risk, little gain. Refactoring changes the design to use managed or serverless services: slow, more risk, much more gain. Many companies rehost first, to leave the data centre in time, and refactor the important apps later.</p>
+</details>
+<details class="qa"><summary>Move 60 TB of files in one week. The line is 1 Gbps and half of it is in use. <span class="lvl">SAA</span></summary>
+<p>500 Mbps free ≈ 5 TB a day → 12 days: too slow. So offline (exam answer: Snowball; today: Data Transfer Terminal or a partner), then DataSync for what changed in the meantime.</p>
+</details>
+<details class="qa"><summary>How would you plan moving 300 applications? <span class="lvl">Interview</span></summary>
+<p>Discover and group them by dependency. Choose an R for each; retire what nobody uses. Build the landing zone first (accounts, network, security). Move <b>one small but real app</b> to learn. Then waves, each with a tested way back. The hard part is people and dependencies, not the copy tool.</p>
+</details>
+<h3>Pricing, billing & support <a class="small" href="cost.html">open topic</a></h3>
+<details class="qa"><summary>What are the benefits of consolidated billing? <span class="lvl">CLF</span></summary>
+<p>One bill for all accounts, use is added together for volume discounts, and Savings Plans and Reserved Instances are shared. It is free with AWS Organizations.</p>
+</details>
+<details class="qa"><summary>A web app runs 24/7 on 10 servers, needs up to 30 in the evening, and has a nightly batch job that can be repeated. How do you pay? <span class="lvl">SAA</span></summary>
+<p>Savings Plan for the 10 steady servers, On-Demand with Auto Scaling for the evening, Spot for the batch job.</p>
+</details>
+<details class="qa"><summary>How do you make engineers care about cost? <span class="lvl">Interview</span></summary>
+<p>Show each team <b>its own</b> number every week, best as cost per customer or per request, next to its metrics. Tags are required (tag policies). Sensible defaults: small types, automatic shutdown, retention. Put an estimate in the pull request. Celebrate savings, and do not make people ask for each small server.</p>
+</details>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+</body>
+</html>

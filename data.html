@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analytics & data lakes | AWS Guide</title>
+<meta name="description" content="From raw events to answers: collect, store, clean, query, show. Learn the pipeline once, and the many service names fall into place.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="data">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Analytics & data lakes</h1>
+<p class="lead">From raw events to answers: collect, store, clean, query, show. Learn the pipeline once, and the many service names fall into place.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<div class="arch" data-arch="lake"></div>
+<p><b>OLTP</b> databases (RDS, DynamoDB) handle many small reads and writes. <b>OLAP</b> systems (Redshift, Athena) read millions of rows for one answer. Never run big reports on the production database.</p>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>Service</th><th>Say it when</th></tr></thead><tbody><tr><td>Collect a stream</td><td><b>Kinesis Data Streams</b>, <b>MSK</b>, <b>Data Firehose</b></td><td>Clicks, sensors, logs</td></tr><tr><td>Collect from SaaS</td><td><b>AppFlow</b></td><td>Salesforce, SAP, Slack → S3 or Redshift, no code</td></tr><tr><td>Copy a database</td><td><b>DMS</b>, <b>zero-ETL</b></td><td>Changes from RDS or Aurora</td></tr><tr><td>Store</td><td><b>S3</b> (+ <b>S3 Tables</b> with Apache Iceberg)</td><td>The centre of everything</td></tr><tr><td>Describe</td><td><b>Glue Data Catalog</b> (a <b>crawler</b> finds the schema)</td><td>Table names and columns for files</td></tr><tr><td>Clean and change</td><td><b>Glue</b> (serverless Spark), <b>EMR</b> (big clusters), DataBrew (without code)</td><td>ETL</td></tr><tr><td>Govern</td><td><b>Lake Formation</b></td><td>Access by database, column, row or tag</td></tr><tr><td>Ask with SQL</td><td><b>Athena</b> (files in S3), <b>Redshift</b> (warehouse)</td><td></td></tr><tr><td>Search</td><td><b>OpenSearch</b></td><td>Text and logs, dashboards</td></tr><tr><td>Show</td><td><b>Amazon Quick</b> (was QuickSight)</td><td>Business dashboards</td></tr></tbody></table></div>
+<h2>Athena</h2>
+<p>SQL directly on files in S3. No server. You pay about $5 per TB read, so <b>read less</b>:</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-athena-scan">from 1,000 GB to 25 GB for the same answer</a></p>
+<div class="anim" id="anim-athena-scan" data-anim="athena-scan"></div>
+<p>Three habits: <b>partition</b> (by date), <b>column format</b> (Parquet or ORC), <b>compress</b>. A *workgroup* can set a limit for the cost of queries. *Federated queries* also reach RDS, DynamoDB and others.</p>
+<h2>Redshift</h2>
+<p>A data warehouse: columns, many nodes, petabytes. <b>Serverless</b> or provisioned (RA3 nodes: storage and compute are separate).</p>
+<ul><li><b>Spectrum</b>: query S3 from Redshift. <b>Data sharing</b>: other clusters read live data. <b>Concurrency scaling</b>: extra power at busy times.</li><li><b>Distribution key</b>: which node a row goes to (put joined tables on the same key). <b>Sort key</b>: order on disk, so blocks are skipped.</li><li>Load with <b>COPY from S3</b> in parallel, not with single INSERTs.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Athena</th><th>Redshift</th><th>EMR</th></tr></thead><tbody><tr><td>Sometimes, unknown questions, no setup</td><td>All day, many users, complex joins, dashboards</td><td>Your own Spark, Hadoop, Flink or Presto code</td></tr><tr><td>Pay per TB read</td><td>Pay per time</td><td>Pay per cluster (Spot saves a lot) or serverless</td></tr></tbody></table></div>
+<h2>The rest in one line each</h2>
+<ul><li><b>Kinesis Video Streams</b>: video from cameras. <b>MSK</b>: managed Kafka. <b>Managed Service for Apache Flink</b>: calculate on streams.</li><li><b>SageMaker Unified Studio</b> and <b>SageMaker Lakehouse</b>: one place for data, analytics and machine learning.</li><li><b>Data Exchange</b>: buy data from others; it will end on 28 February 2028 <span class="old">old</span>. <b>Data Pipeline</b> <span class="old">old</span>: use Glue, Step Functions or MWAA (managed Airflow).</li><li><b>Clean Rooms</b>: analyse data together with another company without showing it.</li></ul>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Athena is slow and expensive</td><td>Parquet, partitions, bigger files</td><td>It read everything</td></tr><tr><td>Millions of small files</td><td>Join them into files of 128 MB or more</td><td>Each file has a cost to open. S3 Tables does it for you</td></tr><tr><td>New partitions are not found</td><td><b>Partition projection</b>, or add them in the catalog</td><td>Better than a crawler every hour</td></tr><tr><td>"Change format to Parquet <b>while</b> streaming"</td><td>Data Firehose can do it</td><td>No Glue job needed</td></tr><tr><td>Glue reads old data again</td><td><b>Job bookmarks</b></td><td>They remember the position</td></tr><tr><td>Analysts must not see the salary column</td><td><b>Lake Formation</b> column permissions</td><td>Bucket policies know only files</td></tr><tr><td>Delete one person's data from a lake (GDPR)</td><td><b>Iceberg</b> tables: row-level delete</td><td>Plain Parquet files must be rewritten</td></tr><tr><td>Redshift: one node is full</td><td>Bad distribution key</td><td>Data skew</td></tr><tr><td>Real-time dashboard (seconds)</td><td>Kinesis → Flink → OpenSearch or Timestream</td><td>Firehose + S3 is minutes behind</td></tr><tr><td>Logs must be searched</td><td>OpenSearch, or CloudWatch Logs Insights</td><td>Athena for cheap, rare searches</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>Clickstream of 1 TB a day. The team wants daily reports and as little work as possible. <span class="lvl">SAA</span></summary>
+<p>Kinesis Data Streams (or direct) → <b>Data Firehose</b> converts to Parquet and writes to S3 by date → Glue Data Catalog → Athena → Amazon Quick. No servers. If many people use the reports all day, load the summary into Redshift Serverless.</p>
+</details>
+<details class="qa"><summary>Data lake, data warehouse, lakehouse: what is the difference? <span class="lvl">Interview</span></summary>
+<p>Lake: all raw data in cheap files, schema when you read. Warehouse: clean tables, schema when you write, fast. Lakehouse: tables with transactions (<b>Iceberg</b>) directly on S3, so many engines share one copy. The trend is towards the third.</p>
+</details>
+<details class="qa"><summary>A daily pipeline produced wrong numbers. How do you prevent that? <span class="lvl">Interview</span></summary>
+<p>Checks on the data (Glue Data Quality): number of rows, nulls, ranges. Keep the raw data unchanged, so you can run it again. Make each job idempotent: overwrite one partition, never append. Alarm on late data. Record where each number comes from.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/apps.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

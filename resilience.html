@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resilience & disaster recovery | AWS Guide</title>
+<meta name="description" content="Everything fails sometimes. Good designs decide in advance how much failure costs, and what it is worth to prevent it.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="resilience">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Resilience & disaster recovery</h1>
+<p class="lead">Everything fails sometimes. Good designs decide in advance how much failure costs, and what it is worth to prevent it.</p>
+<div class="meta-row" data-progress></div>
+<h2>Two numbers decide everything</h2>
+<ul><li><b>RPO</b> (recovery point): how much <b>data</b> may we lose? "Five minutes" means a copy at least every five minutes.</li><li><b>RTO</b> (recovery time): how long may we be <b>down</b>?</li></ul>
+<p>Ask for both numbers before you draw anything. In an interview this question alone earns points.</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-dr-compare">the same failure with four different plans</a></p>
+<div class="anim" id="anim-dr-compare" data-anim="dr-compare"></div>
+<div class="table-wrap"><table><thead><tr><th>Plan</th><th>RPO</th><th>RTO</th><th>Cost</th><th>In the second Region</th></tr></thead><tbody><tr><td><b>Backup & restore</b></td><td>Hours</td><td>Hours to a day</td><td>$</td><td>Only backups + templates</td></tr><tr><td><b>Pilot light</b></td><td>Minutes</td><td>Tens of minutes to hours</td><td>$$</td><td>Data is live, <b>servers are off</b></td></tr><tr><td><b>Warm standby</b></td><td>Seconds to minutes</td><td>Minutes</td><td>$$$</td><td>A <b>small, working</b> copy</td></tr><tr><td><b>Active/active</b></td><td>Near zero</td><td>Near zero</td><td>$$$$</td><td>Full copy, takes traffic now</td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p>The difference between pilot light and warm standby: a pilot light <b>cannot answer a request</b> until you start something. A warm standby can, slowly.</p></div>
+<div class="arch" data-arch="dr2"></div>
+<h3>Which service copies what?</h3>
+<div class="table-wrap"><table><thead><tr><th>Data</th><th>To another Region with</th><th>Typical delay</th></tr></thead><tbody><tr><td>S3</td><td>Cross-Region Replication (RTC: 15 minutes)</td><td>Minutes</td></tr><tr><td>Aurora</td><td>Global Database</td><td>< 1 s</td></tr><tr><td>RDS</td><td>Cross-Region read replica, or copied backups</td><td>Seconds to minutes</td></tr><tr><td>DynamoDB</td><td>Global tables</td><td>About 1 s, or 0 with strong consistency</td></tr><tr><td>EBS, EFS, FSx</td><td>AWS Backup copies; EFS replication</td><td>Hours; minutes</td></tr><tr><td>Servers, also from on-premises</td><td><b>Elastic Disaster Recovery (DRS)</b></td><td>RPO seconds, RTO minutes</td></tr><tr><td>Images, secrets, keys</td><td>ECR replication, Secrets Manager replicas, multi-Region KMS keys</td><td><b>Often forgotten!</b></td></tr></tbody></table></div>
+<p><b>Switching traffic</b>: Route 53 failover, Global Accelerator, or <b>Application Recovery Controller</b> (ARC). ARC also has <b>zonal shift</b>: move traffic out of one sick AZ with one click.</p>
+<h2>Calculating availability</h2>
+<p>Parts <b>in a row</b> multiply and get worse. Parts <b>side by side</b> get better.</p>
+<div class="panel" id="avail"><div class="controls"><label>One copy (%) <input id="av-a" type="number" value="99" min="0" max="100" step="0.01"></label><label>Copies side by side <input id="av-n" type="number" value="2" min="1"></label><label>Services in a row <input id="av-s" type="number" value="3" min="1"></label></div><div class="output" id="avail-out"></div></div>
+<div class="table-wrap"><table><thead><tr><th>Target</th><th>Down per year</th></tr></thead><tbody><tr><td>99%</td><td>3.65 days</td></tr><tr><td>99.9%</td><td>8.8 hours</td></tr><tr><td>99.95%</td><td>4.4 hours</td></tr><tr><td>99.99%</td><td>53 minutes</td></tr><tr><td>99.999%</td><td>5.3 minutes</td></tr></tbody></table></div>
+<h2>Patterns that survive failures</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-retry-jitter">why all clients retrying together makes it worse</a></p>
+<div class="anim" id="anim-retry-jitter" data-anim="retry-jitter"></div>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>In one sentence</th></tr></thead><tbody><tr><td><b>Timeout</b></td><td>Never wait for ever</td></tr><tr><td><b>Retry + backoff + jitter</b></td><td>Try again, later, at a random time, a few times only</td></tr><tr><td><b>Circuit breaker</b></td><td>After many errors, stop calling for a while</td></tr><tr><td><b>Idempotency</b></td><td>Twice is the same as once</td></tr><tr><td><b>Bulkhead / cells</b></td><td>Split users into groups, so one failure hits only 5%</td></tr><tr><td><b>Load shedding</b></td><td>Refuse some requests early, to serve the rest well</td></tr><tr><td><b>Graceful degradation</b></td><td>Without recommendations the shop still sells</td></tr><tr><td><b>Static stability</b></td><td>Enough servers are already running if a zone fails</td></tr><tr><td><b>Queue in between</b></td><td>Work waits instead of being lost</td></tr></tbody></table></div>
+<p><b>Test it</b>: *Fault Injection Service (FIS)* breaks things on purpose. *Resilience Hub* compares your design with your RTO and RPO.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>"We have Multi-AZ, do we need backups?"</td><td><b>Yes</b></td><td>A deleted row is copied to the standby at once</td></tr><tr><td>"We have replication, do we need backups?"</td><td>Yes</td><td>Bad data is replicated perfectly</td></tr><tr><td>Failover works, but the second Region cannot start enough servers</td><td>Quotas and capacity</td><td>Raise quotas in advance; capacity reservations</td></tr><tr><td>During a disaster the console does not work</td><td>Use <b>data plane</b> actions (health checks, ARC), not changes to DNS records</td><td>Control planes fail more often. Prepare everything before</td></tr><tr><td>Automatic or manual Region failover?</td><td>Usually a <b>person decides</b>, then it runs by itself</td><td>A false alarm can split your data</td></tr><tr><td>After the failover: go back?</td><td>Plan the <b>failback</b> too: copy new data back</td><td>Most teams forget it</td></tr><tr><td>Everything depends on one login service</td><td>Hard dependency</td><td>Your availability is never better than your worst hard dependency</td></tr><tr><td>Backups in the same account</td><td>Second account with Vault Lock</td><td>An attacker deletes both</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>RTO 4 hours, RPO 1 hour, lowest cost. What do you choose? <span class="lvl">SAA</span></summary>
+<p>Backup and restore: hourly backups copied to another Region, infrastructure as code, and AMIs already copied. Check that the restore of your largest database really takes less than 4 hours; if not, move to pilot light.</p>
+</details>
+<details class="qa"><summary>Would you build it active/active in two Regions? <span class="lvl">Interview</span></summary>
+<p>"Only if the business needs it. It costs about double, and the difficult part is <b>data</b>: two people can change the same thing in two Regions. I would make users 'live' in one Region, or use DynamoDB global tables or Aurora DSQL. For most companies Multi-AZ plus a tested warm standby is the better deal."</p>
+</details>
+<details class="qa"><summary>Tell me about a failure and what you learned. <span class="lvl">Interview</span></summary>
+<p>Prepare a true story: situation → what users saw → how you found it → quick fix → <b>real cause</b> → what you changed so that it cannot happen again. Do not blame people. Give numbers.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/ops.js"></script>
+<script>NCA.mount()</script>
+<script src="assets/js/calc.js"></script>
+</body>
+</html>

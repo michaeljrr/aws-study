@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Load balancing & auto scaling | AWS Guide</title>
+<meta name="description" content="One server is a single point of failure. Several servers, a load balancer and an Auto Scaling group are the basic answer to &quot;make it highly available&quot;.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="scaling">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Load balancing & auto scaling</h1>
+<p class="lead">One server is a single point of failure. Several servers, a load balancer and an Auto Scaling group are the basic answer to "make it highly available".</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>The <b>load balancer</b> gives users one address and sends each request to a healthy server. The <b>Auto Scaling group (ASG)</b> keeps the right number of servers running. Together they repair failures without a person.</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-asg-health">a server dies and is replaced</a></p>
+<div class="anim" id="anim-asg-health" data-anim="asg-health"></div>
+<h2>Which load balancer?</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>ALB (Application)</th><th>NLB (Network)</th><th>GWLB (Gateway)</th></tr></thead><tbody><tr><td>Layer</td><td>7: understands HTTP</td><td>4: TCP, UDP, TLS</td><td>3: all IP packets</td></tr><tr><td>Routes by</td><td>Path, host, header, query, method</td><td>Port; now also listener rules <span class="y26">2026</span></td><td>–</td></tr><tr><td>Speed</td><td>Fast</td><td><b>Millions of requests per second, very low delay</b></td><td>–</td></tr><tr><td>Address</td><td>DNS name only; IPs change</td><td><b>One static IP per AZ</b>, Elastic IP possible</td><td>–</td></tr><tr><td>Targets</td><td>EC2, IP, <b>Lambda</b></td><td>EC2, IP, <b>an ALB</b></td><td>Firewall appliances</td></tr><tr><td>Special</td><td>WAF, login with Cognito/OIDC, redirects, gRPC, WebSocket</td><td>PrivateLink, keeps the client IP</td><td>Puts a third-party firewall in the path (GENEVE)</td></tr><tr><td>Choose for</td><td>Websites, APIs, microservices</td><td>Games, IoT, extreme load, fixed IPs</td><td>Security inspection</td></tr></tbody></table></div>
+<div class="arch" data-arch="alb"></div>
+<div class="callout exam"><span class="label">Exam</span><p>"Static IP" or "UDP" → <b>NLB</b>. "Path-based", "WAF", "HTTP headers" → <b>ALB</b>. "Static IP <b>and</b> path rules" → NLB in front of an ALB, or Global Accelerator. "Third-party firewall appliances" → <b>GWLB</b>. Classic Load Balancer <span class="old">old</span> is never the best answer.</p></div>
+<h3>Details that get asked</h3>
+<ul><li><b>Cross-zone load balancing</b>: each target gets an equal share, even if zones have different numbers of targets. ALB: always on, free. NLB: off by default, and cross-AZ traffic costs money.</li><li><b>Sticky sessions</b>: one user stays on one server (cookie). It hides the real problem. <b>Better: put sessions in ElastiCache or DynamoDB.</b></li><li><b>Deregistration delay</b> (connection draining): 300 s by default, so open requests can finish.</li><li><b>Client IP</b>: behind an ALB, read the <code>X-Forwarded-For</code> header.</li><li><b>TLS</b>: the certificate is on the load balancer (ACM, free). <b>SNI</b> allows many certificates on one listener. NLB with a TCP listener passes the encryption through to the server.</li><li><b>Health check</b>: use a <code>/health</code> page that checks the app. If it also checks the database, a small database problem can remove <b>all</b> servers at once.</li></ul>
+<h2>Auto Scaling</h2>
+<p>Three numbers: <b>minimum, desired, maximum</b>. Spread over several AZs. Rebalances by itself.</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-asg-target">how target tracking calculates the number of servers</a></p>
+<div class="anim" id="anim-asg-target" data-anim="asg-target"></div>
+<div class="table-wrap"><table><thead><tr><th>Policy</th><th>How</th><th>Use when</th></tr></thead><tbody><tr><td><b>Target tracking</b></td><td>"Keep CPU at 50%"</td><td>The default choice</td></tr><tr><td><b>Step</b></td><td>+1 at 60%, +3 at 80%</td><td>You need stronger reactions</td></tr><tr><td><b>Scheduled</b></td><td>"At 08:00 have 10"</td><td>You know the time</td></tr><tr><td><b>Predictive</b></td><td>Learns daily and weekly patterns, starts early</td><td>Regular peaks, slow start</td></tr><tr><td>Simple <span class="old">old</span></td><td>One step, then waits for a cooldown</td><td>Not any more</td></tr></tbody></table></div>
+<p><b>Good metrics</b>: requests per target, CPU, <b>queue backlog per instance</b>. Bad metric: memory for an app that never gives memory back.</p>
+<p><b>Mixed instances policy</b>: On-Demand for the base, Spot for the rest, several types. <b>Warm pool</b>: stopped servers, ready to start fast. <b>Lifecycle hooks</b>: pause to install software or save logs before a server dies. <b>Instance refresh</b>: replace all servers slowly with a new AMI.</p>
+<p><b>Scaling other things</b>: *Application Auto Scaling* does the same for ECS tasks, DynamoDB, Aurora replicas, Lambda provisioned concurrency and more.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>App is broken but the ASG does not replace it</td><td>Turn on <b>ELB health checks</b> for the ASG</td><td>By default it uses only EC2 status checks</td></tr><tr><td>Servers are killed again and again while booting</td><td>Longer <b>health check grace period</b></td><td>The app is not ready yet</td></tr><tr><td>502 from the ALB</td><td>Target closed the connection or sent nonsense</td><td>Keep-alive of the app must be <b>longer</b> than the ALB idle timeout (60 s)</td></tr><tr><td>503</td><td><b>No healthy targets</b></td><td>Health check or security group</td></tr><tr><td>504</td><td>Target too slow</td><td>Raise the timeout, or make the work asynchronous</td></tr><tr><td>Health checks fail but the app works</td><td>Security group of the server must allow the load balancer</td><td>Very common</td></tr><tr><td>Users lose their login during scale-in</td><td>Sessions are on the server</td><td>Move state out</td></tr><tr><td>Scaling is too slow for a sudden peak</td><td>Scheduled or predictive scaling, warm pool, golden AMI, SQS in between</td><td>New servers need minutes</td></tr><tr><td>Scale-out does nothing</td><td>Maximum reached, vCPU quota, no free IPs in the subnet</td><td>Look at the ASG activity history</td></tr><tr><td>You stopped a server by hand and it was terminated</td><td>The ASG saw it as unhealthy</td><td>Use <b>standby</b>, or suspend processes</td></tr><tr><td>Database fails when the app scales out</td><td>Too many connections</td><td><b>RDS Proxy</b>, or a maximum for the ASG</td></tr><tr><td>A load balancer needs how many subnets?</td><td>At least <b>2 AZs</b> for an ALB</td><td>And at least 8 free addresses in each</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>An app keeps user sessions in memory. How do you make it scale? <span class="lvl">SAA</span></summary>
+<p>Make the servers stateless: sessions to ElastiCache (fast) or DynamoDB (serverless, with TTL), uploads to S3, logs to CloudWatch. Then any server can answer any user, and servers can die. Sticky sessions are a short-term fix only.</p>
+</details>
+<details class="qa"><summary>A ticket sale starts at 10:00 and traffic jumps 50× in one minute. Design for it. <span class="lvl">Interview</span></summary>
+<p>"Auto Scaling cannot react in one minute, so I prepare: scheduled scaling before 10:00, and I ask AWS to plan load balancer capacity (LCU reservation). CloudFront serves everything static, plus a waiting-room page. Orders go into SQS, so the database gets a steady flow. The number of tickets is protected with a DynamoDB conditional write, so none is sold twice. And I run a load test before."</p>
+</details>
+<details class="qa"><summary>Which metric would you scale queue workers on? <span class="lvl">Interview</span></summary>
+<p>Backlog per instance: visible messages ÷ running workers, with a target from "how long may a message wait ÷ time for one message". CPU is misleading: a worker waiting for a slow API has low CPU and a long queue.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/compute.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

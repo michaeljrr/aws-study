@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which service, when? | AWS Guide</title>
+<meta name="description" content="Answer two or three questions and get a service, the reason, and what to watch out for. This is how you should think in the exam and in the interview.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="chooser">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Which service, when?</h1>
+<p class="lead">Answer two or three questions and get a service, the reason, and what to watch out for. This is how you should think in the exam and in the interview.</p>
+<div class="meta-row" data-progress></div>
+<div class="panel" id="chooser"></div>
+<h2>Pairs that people mix up</h2>
+<div class="table-wrap"><table><thead><tr><th>A</th><th>B</th><th>The difference in one line</th></tr></thead><tbody><tr><td>Security group</td><td>Network ACL</td><td>Stateful, instance, allow only / stateless, subnet, allow and deny</td></tr><tr><td>Multi-AZ</td><td>Read replica</td><td>Availability / performance</td></tr><tr><td>CloudTrail</td><td>CloudWatch</td><td>Who did it / how is it doing</td></tr><tr><td>CloudTrail</td><td>Config</td><td>The action / the state and its history</td></tr><tr><td>GuardDuty</td><td>Inspector</td><td>Threats now / weaknesses before</td></tr><tr><td>SQS</td><td>SNS</td><td>One worker, waits / everybody, now</td></tr><tr><td>SNS</td><td>EventBridge</td><td>Fast and simple / rules on content, AWS and SaaS events</td></tr><tr><td>Kinesis Data Streams</td><td>Data Firehose</td><td>You write consumers, replay / it delivers, no code</td></tr><tr><td>CloudFront</td><td>Global Accelerator</td><td>Caches HTTP / carries TCP and UDP, fixed IPs</td></tr><tr><td>ALB</td><td>NLB</td><td>HTTP rules / speed, fixed IP, UDP</td></tr><tr><td>Gateway endpoint</td><td>Interface endpoint</td><td>Free, S3 and DynamoDB / paid, most services</td></tr><tr><td>VPN</td><td>Direct Connect</td><td>Quick, internet, encrypted / weeks, private, steady</td></tr><tr><td>Peering</td><td>Transit Gateway</td><td>1:1, not transitive / hub</td></tr><tr><td>EBS</td><td>EFS</td><td>Disk for one / folder for many</td></tr><tr><td>ECS</td><td>EKS</td><td>AWS way / Kubernetes</td></tr><tr><td>Task role</td><td>Execution role</td><td>Your code / starting the container</td></tr><tr><td>User pool</td><td>Identity pool</td><td>Sign in / AWS credentials</td></tr><tr><td>SCP</td><td>IAM policy</td><td>Maximum for the account / gives permission</td></tr><tr><td>KMS</td><td>Secrets Manager</td><td>Keys / passwords</td></tr><tr><td>Secrets Manager</td><td>Parameter Store</td><td>Rotates, paid / free, settings</td></tr><tr><td>Reserved concurrency</td><td>Provisioned concurrency</td><td>Guarantee and limit / always warm</td></tr><tr><td>Savings Plan</td><td>Capacity Reservation</td><td>Price / capacity</td></tr><tr><td>DataSync</td><td>Storage Gateway</td><td>Move or copy / use from both sides</td></tr><tr><td>Athena</td><td>Redshift</td><td>Sometimes, on files / all day, warehouse</td></tr><tr><td>Glue</td><td>EMR</td><td>Serverless ETL / your own big-data cluster</td></tr><tr><td>Pilot light</td><td>Warm standby</td><td>Servers off / small copy running</td></tr><tr><td>Elastic Beanstalk</td><td>CloudFormation</td><td>Runs your web app / creates any resources</td></tr></tbody></table></div>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/chooser.js"></script>
+</body>
+</html>

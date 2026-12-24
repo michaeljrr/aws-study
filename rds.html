@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RDS & Aurora | AWS Guide</title>
+<meta name="description" content="Relational databases without the night shift: AWS does the backups, patches and failover, and you do the schema and queries.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="rds">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>RDS & Aurora</h1>
+<p class="lead">Relational databases without the night shift: AWS does the backups, patches and failover, and you do the schema and queries.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p><b>RDS</b> runs MySQL, PostgreSQL, MariaDB, Oracle, SQL Server and Db2 for you. You get an address, not a server: there is no SSH. <b>Aurora</b> speaks MySQL or PostgreSQL, but AWS built new storage under it, so it is faster, repairs itself, and fails over quicker.</p>
+<p>Choose a relational database when data has <b>relations</b>, needs <b>joins and transactions</b>, and you do not know all questions in advance.</p>
+<h2>Availability or performance? The most asked question</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>Multi-AZ instance</th><th>Multi-AZ DB cluster</th><th>Read replica</th><th>Aurora replica</th></tr></thead><tbody><tr><td>Purpose</td><td><b>Availability</b></td><td>Availability + reads</td><td><b>Read performance</b></td><td>Both</td></tr><tr><td>Copying</td><td>Synchronous</td><td>Semi-synchronous</td><td><b>Asynchronous</b> (can be behind)</td><td>Shared storage, usually < 100 ms</td></tr><tr><td>Can you read from it?</td><td><b>No</b></td><td>Yes, 2 standbys</td><td>Yes</td><td>Yes</td></tr><tr><td>Failover</td><td>Automatic, 60–120 s</td><td>Automatic, usually < 35 s</td><td><b>By hand</b> (promote)</td><td>Automatic, usually < 30 s</td></tr><tr><td>How many</td><td>1 standby</td><td>2</td><td>Up to 15 (5 for some engines)</td><td>Up to 15</td></tr><tr><td>Other Region</td><td>No</td><td>No</td><td><b>Yes</b></td><td>Global Database</td></tr></tbody></table></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-rds-failover">the primary fails and the standby takes over</a></p>
+<div class="anim" id="anim-rds-failover" data-anim="rds-failover"></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-rds-lag">why a read replica can show old data</a></p>
+<div class="anim" id="anim-rds-lag" data-anim="rds-lag"></div>
+<div class="callout exam"><span class="label">Exam</span><p>"Reports slow down production" → <b>read replica</b>. "Survive the failure of an AZ" → <b>Multi-AZ</b>. You can use both, and a replica can be Multi-AZ itself.</p></div>
+<h2>Aurora</h2>
+<div class="arch" data-arch="aurora"></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-aurora-quorum">how many copies can be lost before writes stop</a></p>
+<div class="anim" id="anim-aurora-quorum" data-anim="aurora-quorum"></div>
+<div class="table-wrap"><table><thead><tr><th>Aurora feature</th><th>What it gives you</th></tr></thead><tbody><tr><td>Storage</td><td>Grows by itself, up to 256 TiB. 6 copies in 3 AZs, always</td></tr><tr><td><b>Endpoints</b></td><td>*Cluster* (writer), *reader* (balanced over readers), *custom* (a group you choose)</td></tr><tr><td><b>Aurora Serverless</b></td><td>Capacity from <b>0</b> to 384 ACUs (1 ACU ≈ 2 GiB of memory). Pauses at 0 when idle. For uneven or new workloads</td></tr><tr><td><b>Global Database</b></td><td>Up to 10 other Regions, usually <b>< 1 s</b> behind. Recovery in minutes. Fast reads near users</td></tr><tr><td><b>Aurora DSQL</b></td><td>Serverless, <b>distributed</b> SQL: active-active in several Regions, strong consistency, no failover to think about. PostgreSQL-compatible, with some features missing</td></tr><tr><td><b>Backtrack</b> (MySQL)</td><td>Turn the database back in time in minutes, without a restore</td></tr><tr><td><b>Cloning</b></td><td>A copy in minutes that stores only changes. Perfect for tests</td></tr><tr><td><b>I/O-Optimized</b></td><td>No charge per I/O. Cheaper if I/O is more than 25% of your Aurora bill</td></tr><tr><td><b>Zero-ETL to Redshift</b></td><td>Analytics without building pipelines</td></tr></tbody></table></div>
+<h2>Backups</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>Automated backup</th><th>Manual snapshot</th></tr></thead><tbody><tr><td>Kept</td><td>0–35 days</td><td>Until you delete it</td></tr><tr><td>Restore to</td><td>Any second (<b>point-in-time</b>), up to about 5 minutes ago</td><td>That moment</td></tr><tr><td>Deleted with the database?</td><td>Yes, unless you keep them</td><td><b>No</b></td></tr></tbody></table></div>
+<p>A restore always creates a <b>new database with a new address</b>. Plan for changing the app's setting.</p>
+<h2>Connections: RDS Proxy</h2>
+<p>Each PostgreSQL connection costs memory. 1,000 Lambda functions would open 1,000 connections and stop the database. <b>RDS Proxy</b> keeps a small pool and shares it. It also makes failover faster, because the app stays connected to the proxy, and it can require IAM login.</p>
+<h2>Security</h2>
+<ul><li>Private subnet, security group that allows only the app.</li><li><b>Encryption at rest must be chosen when you create the database.</b> Later: snapshot → encrypted copy → restore. Then replicas and snapshots are encrypted too.</li><li><b>Secrets Manager</b> stores the password and changes it by itself. <b>IAM database authentication</b> uses tokens of 15 minutes instead of a password.</li><li><b>RDS Custom</b> (SQL Server) gives access to the OS. The Oracle version is being ended <span class="y26">2026</span>; run Oracle on EC2, or see Oracle Database@AWS.</li><li><b>CloudWatch Database Insights</b> (the follower of Performance Insights) shows which query takes the time.</li></ul>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>"No downtime for a major version upgrade"</td><td><b>Blue/Green Deployment</b></td><td>A synchronised copy, switch in about a minute or less</td></tr><tr><td>Someone deleted rows at 14:03</td><td>Point-in-time restore to 14:02 as a new DB, copy the rows back</td><td>Replicas and Multi-AZ copy the mistake too</td></tr><tr><td>Storage full, database stops</td><td><b>Storage autoscaling</b></td><td>It can grow, but <b>never shrink</b></td></tr><tr><td>Stop a test database for a month</td><td>It starts again after <b>7 days</b></td><td>Take a snapshot and delete it, or use Aurora Serverless with 0 ACU</td></tr><tr><td>Need root on the DB server</td><td>EC2, or RDS Custom for SQL Server</td><td>RDS gives no OS access</td></tr><tr><td>Reads are fine, <b>writes</b> are too slow</td><td>Bigger instance, better indexes, caching, sharding (Aurora Limitless), or DynamoDB</td><td>Replicas do not help writes</td></tr><tr><td>Read replica lags a lot</td><td>Too small, long transactions, or no primary keys</td><td></td></tr><tr><td>Lambda + RDS: "too many connections"</td><td><b>RDS Proxy</b></td><td>Also limit reserved concurrency</td></tr><tr><td>Oracle licence, minimum changes</td><td>RDS for Oracle (BYOL), or EC2 on a Dedicated Host</td><td>It depends on the licence and OS needs</td></tr><tr><td>Lowest price for an app that is used 2 hours a day</td><td>Aurora Serverless with auto-pause</td><td>The first request after a pause waits about 15 s</td></tr><tr><td>RPO 1 s, RTO 1 min in another Region</td><td>Aurora Global Database</td><td>A normal cross-Region replica has no such promise</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>RDS or DynamoDB? <span class="lvl">SAA</span></summary>
+<p>Ask: do you know the queries? Do you need joins and ad-hoc reports? How big will it be? Relational for complex relations, transactions over many tables and unknown questions. DynamoDB for simple key access at any scale, with no maintenance. "I start with PostgreSQL unless I have a clear reason" is an honest and good answer.</p>
+</details>
+<details class="qa"><summary>The database is the bottleneck. What do you do, in order? <span class="lvl">Interview</span></summary>
+<p>(1) Measure: top queries, waits. (2) Indexes and bad queries: most problems end here. (3) Connection pooling. (4) Cache hot reads in ElastiCache. (5) Read replicas for reports. (6) Bigger instance. (7) Move some tables, such as sessions or events, to DynamoDB. (8) Shard, as the last choice, because joins and transactions across shards are painful.</p>
+</details>
+<details class="qa"><summary>How do you change a big table without downtime? <span class="lvl">Interview</span></summary>
+<p><b>Expand and contract</b>: add the new column (nullable) → deploy code that writes both → fill old rows in small batches → deploy code that reads the new one → remove the old column. Every step works with the version before it, so you can roll back at any time.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/compute.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

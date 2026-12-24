@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queues, events & streams | AWS Guide</title>
+<meta name="description" content="The glue between services. Put something in the middle, and one slow or broken part does not stop the others.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="messaging">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Queues, events & streams</h1>
+<p class="lead">The glue between services. Put something in the middle, and one slow or broken part does not stop the others.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>If A calls B directly, A fails when B fails. If A leaves a <b>message</b> and goes on, B can be slow, down or busy, and nothing is lost. This is <b>loose coupling</b>, and it is the answer behind many exam questions.</p>
+<div class="arch" data-arch="msg"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>SQS</th><th>SNS</th><th>EventBridge</th><th>Kinesis Data Streams</th></tr></thead><tbody><tr><td>Shape</td><td>Queue</td><td>Topic (push)</td><td>Event bus with <b>rules</b></td><td>Ordered log</td></tr><tr><td>Who gets a message</td><td><b>One</b> worker</td><td><b>All</b> subscribers</td><td>All rules that match</td><td>Every reader, at its own speed</td></tr><tr><td>Keeps messages</td><td>Up to 14 days</td><td>No</td><td>Archive possible; custom bus 24 h to 1 year <span class="y26">2026</span></td><td>24 h to 365 days</td></tr><tr><td>Read again</td><td>No</td><td>No</td><td>Replay from the archive</td><td><b>Yes</b></td></tr><tr><td>Order</td><td>Only FIFO</td><td>Only FIFO</td><td>Custom bus <span class="y26">2026</span></td><td><b>Per shard</b></td></tr><tr><td>Max. size</td><td><b>1 MiB</b> (was 256 KB)</td><td>256 KB, up to 1 MiB if you set it <span class="y26">2026</span></td><td>1 MB</td><td>10 MiB</td></tr><tr><td>Think</td><td>"Work to do"</td><td>"Tell everybody"</td><td>"Something happened", AWS events, SaaS, <b>schedules</b></td><td>"Many events per second, analytics, replay"</td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p><b>Decouple, buffer, "spikes are lost"</b> → SQS. <b>One message to many</b> → SNS (+ SQS). <b>React to AWS or SaaS events, filter by content, cron</b> → EventBridge. <b>Real time, ordered, several readers</b> → Kinesis. <b>"Existing app uses JMS, AMQP, MQTT, RabbitMQ, ActiveMQ"</b> → <b>Amazon MQ</b>. <b>"Existing Kafka"</b> → <b>MSK</b>.</p></div>
+<h2>SQS</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-sqs-visibility">a worker crashes, and a bad message goes to the dead-letter queue</a></p>
+<div class="anim" id="anim-sqs-visibility" data-anim="sqs-visibility"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Standard</th><th>FIFO</th></tr></thead><tbody><tr><td>Speed</td><td>Almost unlimited</td><td>300 calls per second per partition, 3,000 with batches; high-throughput mode up to 70,000</td></tr><tr><td>Delivery</td><td><b>At least once</b> (sometimes twice)</td><td>Exactly-once processing (5-minute deduplication)</td></tr><tr><td>Order</td><td>Best effort</td><td>Exact <b>inside a message group</b></td></tr><tr><td>Name</td><td>Any</td><td>Must end in <code>.fifo</code></td></tr></tbody></table></div>
+<ul><li><b>Long polling</b> (<code>WaitTimeSeconds</code> = 20): the call waits for a message. Fewer empty answers, lower price.</li><li><b>Delay queue</b>: messages are invisible at first, up to 15 minutes. Longer: EventBridge Scheduler.</li><li><b>Fair queues</b>: one customer with many messages does not block the others.</li><li>Bigger than 1 MiB: put the file in S3 and send the link (*claim check*).</li><li><b>Message group ID</b> = "keep order only for this customer". Different groups run in parallel.</li></ul>
+<h2>SNS and fan-out</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-sns-fanout">one event, three consumers, one of them is down</a></p>
+<div class="anim" id="anim-sns-fanout" data-anim="sns-fanout"></div>
+<p>SNS sends to SQS, Lambda, HTTP, email, SMS, mobile push and Data Firehose. <b>Filter policies</b> choose per subscriber. SNS FIFO works with SQS FIFO.</p>
+<h2>EventBridge</h2>
+<ul><li><b>Rules</b> match the content of events, such as "order.status = paid and amount > 100".</li><li>AWS services send events by themselves: "EC2 stopped", "GuardDuty found something". SaaS partners too.</li><li><b>Scheduler</b>: millions of one-time or repeated tasks, with time zones. It replaces the old scheduled rules.</li><li><b>Pipes</b>: from one source to one target, with filter and enrichment, without glue code.</li><li><span class="y26">2026</span> The new <b>custom event bus</b> keeps order and stores events; the older kind is now called *Classic*.</li></ul>
+<h2>Kinesis and Kafka</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-kinesis-shards">order per key, and reading again</a></p>
+<div class="anim" id="anim-kinesis-shards" data-anim="kinesis-shards"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Kinesis Data Streams</th><th>Amazon Data Firehose</th><th>MSK</th></tr></thead><tbody><tr><td>Purpose</td><td>Your own readers, real time (< 1 s)</td><td><b>Deliver</b> to S3, Redshift, OpenSearch, with no code</td><td>Apache Kafka</td></tr><tr><td>Delay</td><td>About 70–200 ms</td><td><b>Seconds to minutes</b> (it collects first)</td><td>ms</td></tr><tr><td>Work</td><td>Shards, or on-demand</td><td>None</td><td>Brokers, or Serverless</td></tr><tr><td>Replay</td><td>Yes</td><td><b>No</b></td><td>Yes</td></tr></tbody></table></div>
+<p><b>Managed Service for Apache Flink</b> calculates on streams: windows, joins, alerts. <b>Enhanced fan-out</b>: 2 MB/s for <b>each</b> reader instead of sharing it.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Messages are processed twice</td><td>Visibility timeout longer than the work; idempotent consumer</td><td>Normal for standard queues</td></tr><tr><td>FIFO queue is slow</td><td>Too few message <b>groups</b></td><td>Each group is handled one at a time</td></tr><tr><td>FIFO: a bad message stops its group</td><td>DLQ, but then order has a gap</td><td>You must choose: order or progress</td></tr><tr><td>Order needed for each user, not for all</td><td><code>MessageGroupId</code> = user ID</td><td>Global order would remove all parallel work</td></tr><tr><td>DLQ of a FIFO queue</td><td>Must be FIFO too</td><td></td></tr><tr><td>Messages disappear after 4 days</td><td>That is the default retention</td><td>Set up to 14 days</td></tr><tr><td>Queue grows, CPU low</td><td>Scale on backlog per worker</td><td>See <a href="scaling.html">Scaling</a></td></tr><tr><td>"Near real time, load to S3, no code"</td><td><b>Firehose</b></td><td>Data Streams needs a reader</td></tr><tr><td><code>ProvisionedThroughputExceeded</code> in Kinesis</td><td>Hot shard: better key, more shards, on-demand</td><td></td></tr><tr><td>Publish the event and save the row: one fails</td><td><b>Transactional outbox</b>, or DynamoDB Streams</td><td>Two systems cannot commit together</td></tr><tr><td>SNS → HTTP endpoint is down for days</td><td>Put SQS in between</td><td>SNS retries end</td></tr><tr><td>Order events in S3 → Lambda</td><td>Not guaranteed</td><td>Use version IDs or sequencer</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>An order service loses orders during sales because the database cannot keep up. Fix it. <span class="lvl">SAA</span></summary>
+<p>Put an SQS queue between them. The API saves the order as a message and answers at once. Workers read with a speed that the database can handle, and scale on backlog. Failed orders go to a DLQ with an alarm. Tell the interviewer the price: the user now gets "order received", not "order confirmed".</p>
+</details>
+<details class="qa"><summary>SQS or Kinesis? <span class="lvl">Interview</span></summary>
+<p>"Is it a <b>task</b> or a <b>fact</b>? A task is done once and forgotten: SQS, easy scaling, retry per message. A fact, such as a click, is read by several systems, in order, perhaps again next month: Kinesis or Kafka." With Kinesis a bad record blocks a shard; with SQS it blocks nothing.</p>
+</details>
+<details class="qa"><summary>Can you have exactly-once delivery? <span class="lvl">Interview</span></summary>
+<p>Not over a network in general: if the confirmation is lost, the sender must try again or risk a loss. What you can have is <b>at-least-once delivery + idempotent processing = effectively once</b>. SQS FIFO removes copies for 5 minutes; after that you still need your own check.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/apps.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

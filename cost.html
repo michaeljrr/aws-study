@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing, billing & support | AWS Guide</title>
+<meta name="description" content="What you pay for, how to pay less, and which tool answers which money question. A big part of Cloud Practitioner and 20% of Solutions Architect.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="cost">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Pricing, billing & support</h1>
+<p class="lead">What you pay for, how to pay less, and which tool answers which money question. A big part of Cloud Practitioner and 20% of Solutions Architect.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>Three things cost money almost everywhere: <b>compute</b> (time), <b>storage</b> (GB-months), and <b>data going out</b>. Data coming <b>in</b> is free. The price model has three ideas: <b>pay as you go, save when you commit, pay less by using more</b>.</p>
+<h2>Paying less for compute</h2>
+<div class="table-wrap"><table><thead><tr><th>Plan</th><th>Max. discount</th><th>Covers</th></tr></thead><tbody><tr><td><b>Compute Savings Plan</b></td><td>66%</td><td>EC2 (any type, any Region), Fargate, Lambda</td></tr><tr><td><b>EC2 Instance Savings Plan</b></td><td>72%</td><td>One family in one Region</td></tr><tr><td><b>SageMaker AI Savings Plan</b></td><td>64%</td><td>SageMaker</td></tr><tr><td><b>Database Savings Plan</b></td><td>35% (1 year)</td><td>RDS, Aurora, DynamoDB, ElastiCache and more</td></tr><tr><td><b>Reserved Instances</b></td><td>72%</td><td>EC2, RDS, Redshift, OpenSearch, ElastiCache</td></tr><tr><td><b>Spot</b></td><td>90%</td><td>Spare EC2 and Fargate, can be taken back</td></tr></tbody></table></div>
+<p>Paying <b>all upfront</b> and for <b>3 years</b> gives the most.</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-cost-sp">what happens in each hour with a Savings Plan</a></p>
+<div class="anim" id="anim-cost-sp" data-anim="cost-sp"></div>
+<h2>Data transfer: the hidden cost</h2>
+<div class="table-wrap"><table><thead><tr><th>Path</th><th>Price (about, US East)</th></tr></thead><tbody><tr><td>Internet → AWS</td><td><b>Free</b></td></tr><tr><td>AWS → internet</td><td>100 GB a month free, then $0.09 per GB</td></tr><tr><td>AWS → CloudFront</td><td><b>Free</b>; CloudFront → internet has 1 TB a month free</td></tr><tr><td>Same AZ, private IP</td><td>Free</td></tr><tr><td><b>Between AZs</b></td><td>$0.01 per GB in each direction</td></tr><tr><td>Between Regions</td><td>$0.02 per GB and more</td></tr><tr><td>Through a NAT gateway</td><td>$0.045 per GB <b>extra</b></td></tr><tr><td>S3 or DynamoDB through a gateway endpoint</td><td><b>Free</b></td></tr><tr><td>Public IPv4 address</td><td>$0.005 per hour, used or not</td></tr></tbody></table></div>
+<h2>Money tools</h2>
+<div class="table-wrap"><table><thead><tr><th>Question</th><th>Tool</th></tr></thead><tbody><tr><td>"What <b>will</b> it cost?" (before)</td><td><b>Pricing Calculator</b></td></tr><tr><td>"What <b>did</b> it cost?" charts, forecast</td><td><b>Cost Explorer</b></td></tr><tr><td>"<b>Tell me</b> when it is over $100" (also usage; can take actions)</td><td><b>AWS Budgets</b></td></tr><tr><td>"Every line, every hour, for analysis"</td><td><b>Data Exports</b> / Cost and Usage Report (CUR) → S3 → Athena</td></tr><tr><td>"Something is strange this week"</td><td><b>Cost Anomaly Detection</b></td></tr><tr><td>"Is this server too big?"</td><td><b>Compute Optimizer</b></td></tr><tr><td>"All savings ideas in one list"</td><td><b>Cost Optimization Hub</b></td></tr><tr><td>"Unused disks, idle load balancers"</td><td><b>Trusted Advisor</b></td></tr><tr><td>"Which team spent it?"</td><td><b>Cost allocation tags</b> (switch them on in billing!), Cost Categories</td></tr><tr><td>"Buy software"</td><td><b>AWS Marketplace</b>: it appears on the AWS bill</td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p><b>Budgets warns, Cost Explorer explains, Pricing Calculator estimates.</b> Budgets does not stop your spending by itself, but a *budget action* can apply a policy or stop servers.</p></div>
+<h2>Free Tier</h2>
+<p>New accounts get <b>$100 in credits</b>, and up to $100 more for trying services. With the <b>free plan</b> the account runs for 6 months or until the credits end, and cannot be charged. Over 30 services are <b>always free</b> in small amounts, for example 1 million Lambda requests and 25 GB of DynamoDB per month. Older exam questions may describe the previous "12 months free" model.</p>
+<h2>Support plans</h2>
+<div class="table-wrap"><table><thead><tr><th>Plan</th><th>From</th><th>You get</th></tr></thead><tbody><tr><td><b>Basic</b></td><td>Free</td><td>Account and billing help, documentation, a few Trusted Advisor checks, Health Dashboard</td></tr><tr><td><b>Business Support+</b></td><td>$29 a month</td><td>24/7 technical help, <b>all Trusted Advisor checks</b>, critical problem: <b>< 30 minutes</b></td></tr><tr><td><b>Enterprise</b></td><td>$5,000 a month</td><td><b>Technical Account Manager (TAM)</b>, critical: < 15 minutes, Security Incident Response</td></tr><tr><td><b>Unified Operations</b></td><td>Highest</td><td>Critical: <b>< 5 minutes</b>, TAM and specialist engineers, monitoring</td></tr></tbody></table></div>
+<div class="callout tip"><span class="label">New in 2026</span><p>Developer, Business and Enterprise On-Ramp end on <b>1 January 2027</b>. Until the exams change, know the old list too: *Developer* (business hours by email), *Business* (24/7, < 1 h if production is down), *Enterprise On-Ramp* (< 30 min, pool of TAMs), *Enterprise* (< 15 min, own TAM).</p></div>
+<p>Other help: <b>re:Post</b> (community), <b>Professional Services</b> and <b>AWS Partners</b> (consultants and software), <b>Solutions Architects</b>, Skill Builder (courses), Prescriptive Guidance.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Servers are off, but there is still a bill</td><td>EBS, snapshots, Elastic IPs, NAT gateways, load balancers</td><td>They cost money without traffic</td></tr><tr><td>Reserved Instance bought, no saving</td><td>Wrong Region, family or OS; or shared in the organisation</td><td>Look at RI *coverage* and *utilisation*</td></tr><tr><td>Discounts go to another team</td><td>RI and Savings Plan <b>sharing</b> in the organisation</td><td>Can be turned off per account</td></tr><tr><td>Tags do not appear in Cost Explorer</td><td>Activate them; they work only <b>from now on</b></td><td></td></tr><tr><td>NAT costs are high</td><td>Gateway endpoints; keep traffic in the same AZ</td><td>See <a href="vpc.html">VPC</a></td></tr><tr><td>Test environments cost as much as production</td><td><b>Instance Scheduler</b>: 50 of 168 hours = 70% less</td><td></td></tr><tr><td>Many gp2 disks</td><td>gp3</td><td>About 20% cheaper, no downtime</td></tr><tr><td>Logs and old snapshots grow for ever</td><td>Retention and lifecycle rules</td><td></td></tr><tr><td>Student account, big surprise</td><td>Budget alarm at $5 on day 1; the free plan cannot be charged</td><td>Delete NAT gateways and databases after labs</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>What are the benefits of consolidated billing? <span class="lvl">CLF</span></summary>
+<p>One bill for all accounts, use is added together for volume discounts, and Savings Plans and Reserved Instances are shared. It is free with AWS Organizations.</p>
+</details>
+<details class="qa"><summary>A web app runs 24/7 on 10 servers, needs up to 30 in the evening, and has a nightly batch job that can be repeated. How do you pay? <span class="lvl">SAA</span></summary>
+<p>Savings Plan for the 10 steady servers, On-Demand with Auto Scaling for the evening, Spot for the batch job.</p>
+</details>
+<details class="qa"><summary>How do you make engineers care about cost? <span class="lvl">Interview</span></summary>
+<p>Show each team <b>its own</b> number every week, best as cost per customer or per request, next to its metrics. Tags are required (tag policies). Sensible defaults: small types, automatic shutdown, retention. Put an estimate in the pull request. Celebrate savings, and do not make people ask for each small server.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/ops.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DynamoDB, caches & other databases | AWS Guide</title>
+<meta name="description" content="When a relational database is not the best tool: DynamoDB for huge scale with simple access, ElastiCache for speed, and special databases for special shapes of data.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="nosql">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>DynamoDB, caches & other databases</h1>
+<p class="lead">When a relational database is not the best tool: DynamoDB for huge scale with simple access, ElastiCache for speed, and special databases for special shapes of data.</p>
+<div class="meta-row" data-progress></div>
+<h2>Which database?</h2>
+<div class="table-wrap"><table><thead><tr><th>The question says…</th><th>Answer</th></tr></thead><tbody><tr><td>Tables, joins, transactions, "existing MySQL/PostgreSQL app"</td><td><b>RDS / Aurora</b></td></tr><tr><td>Key-value, single-digit ms at any scale, serverless</td><td><b>DynamoDB</b></td></tr><tr><td>Sub-millisecond, sessions, leaderboards, caching</td><td><b>ElastiCache</b> (Valkey, Redis OSS, Memcached)</td></tr><tr><td>Redis as the <b>main, durable</b> database</td><td><b>MemoryDB</b>, or durable ElastiCache for Valkey <span class="y26">2026</span></td></tr><tr><td>MongoDB</td><td><b>DocumentDB</b></td></tr><tr><td>Cassandra</td><td><b>Keyspaces</b></td></tr><tr><td>Relations between people or things, fraud rings, recommendations</td><td><b>Neptune</b> (graph)</td></tr><tr><td>Sensor values over time</td><td><b>Timestream for InfluxDB</b> (Timestream LiveAnalytics is closed to new customers)</td></tr><tr><td>Full-text search, log search</td><td><b>OpenSearch</b></td></tr><tr><td>Analytics over years of data</td><td><b>Redshift</b>, Athena</td></tr><tr><td>Ledger that nobody can change (QLDB) <span class="old">old</span></td><td>QLDB is gone. Use Aurora PostgreSQL with audit tables</td></tr></tbody></table></div>
+<h2>DynamoDB</h2>
+<p>You define only a <b>primary key</b>. All other attributes are free.</p>
+<ul><li><b>Partition key</b> alone: must be unique, for example <code>userId</code>.</li><li><b>Partition key + sort key</b>: many items per user, sorted, for example <code>userId</code> + <code>orderDate</code>. Then "the last 10 orders of user 7" is <b>one fast query</b>.</li></ul>
+<p class="small an-link">▶ Step by step: <a href="#anim-ddb-partition">a good key and a hot key</a></p>
+<div class="anim" id="anim-ddb-partition" data-anim="ddb-partition"></div>
+<div class="callout tip"><span class="label">Interview tip</span><p>In SQL you design tables first and queries later. In DynamoDB you <b>list the queries first</b>, then design keys for them. Say this sentence in the interview.</p></div>
+<h3>Finding data in other ways</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Query</th><th>Scan</th><th>GSI</th><th>LSI</th></tr></thead><tbody><tr><td>Does</td><td>Reads one partition key</td><td>Reads the <b>whole table</b></td><td>A copy with <b>another</b> partition key</td><td>The same partition key, <b>another sort key</b></td></tr><tr><td>Cost</td><td>Only what it finds</td><td>Everything. Avoid</td><td>Its own capacity</td><td>Uses the table's capacity</td></tr><tr><td>Create when</td><td>–</td><td>–</td><td>Any time (20 per table)</td><td><b>Only with the table</b> (5 per table)</td></tr><tr><td>Consistency</td><td>Strong or eventual</td><td>Both</td><td><b>Eventual only</b></td><td>Strong possible</td></tr></tbody></table></div>
+<div class="callout warn"><span class="label">Trap</span><p>If a GSI has too little write capacity, it throttles the <b>main table</b> too.</p></div>
+<h3>Capacity</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>On-demand</th><th>Provisioned (+ auto scaling)</th></tr></thead><tbody><tr><td>You pay for</td><td>Each request</td><td>Capacity per hour, used or not</td></tr><tr><td>Best for</td><td>New, uneven or unknown load. <b>The default choice</b></td><td>Steady, known load. Cheaper with high use; reserved capacity gives more discount</td></tr></tbody></table></div>
+<ul><li>1 <b>RCU</b> = one strongly consistent read per second of up to <b>4 KB</b>, or two eventually consistent reads. 1 <b>WCU</b> = one write per second of up to <b>1 KB</b>. Transactions cost double.</li></ul>
+<div class="panel" id="ddb"><div class="controls"><label>Item size (KB) <input id="ddb-size" type="number" value="6" min="0" step="0.5"></label><label>Reads/s <input id="ddb-r" type="number" value="100" min="0"></label><label>Writes/s <input id="ddb-w" type="number" value="20" min="0"></label><label>Type <select id="ddb-t"><option value="s">Strong</option><option value="e">Eventual</option><option value="t">Transactional</option></select></label></div><div class="output" id="ddb-out"></div></div>
+<h3>Features you should be able to name</h3>
+<div class="table-wrap"><table><thead><tr><th>Feature</th><th>One line</th></tr></thead><tbody><tr><td><b>DAX</b></td><td>A cache in front of DynamoDB: microseconds, few code changes, eventually consistent reads only</td></tr><tr><td><b>Global tables</b></td><td>The same table in several Regions, <b>all can write</b>. Default: last writer wins. Also a <b>strong consistency</b> mode over 3 Regions</td></tr><tr><td><b>Streams</b></td><td>Every change as an event (24 hours), usually to Lambda</td></tr><tr><td><b>TTL</b></td><td>Deletes old items for free, usually within a few days. Filter expired items in your code</td></tr><tr><td><b>Conditional write</b></td><td>"Only if stock > 0" or "only if it does not exist". Prevents double booking without locks</td></tr><tr><td><b>Transactions</b></td><td>All or nothing, up to 100 items</td></tr><tr><td><b>PITR</b></td><td>Restore to any second in the last 35 days</td></tr><tr><td><b>Zero-ETL</b></td><td>To Redshift, OpenSearch or a lakehouse for analytics</td></tr><tr><td><b>Standard-IA table class</b></td><td>Cheaper storage for rarely read tables</td></tr></tbody></table></div>
+<h2>Caching with ElastiCache</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-cache-aside">miss, hit, stale, and how to fix it</a></p>
+<div class="anim" id="anim-cache-aside" data-anim="cache-aside"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Valkey / Redis OSS</th><th>Memcached</th></tr></thead><tbody><tr><td>Data types</td><td>Lists, sets, <b>sorted sets</b>, streams</td><td>Simple strings</td></tr><tr><td>Replicas, failover, backup</td><td>Yes</td><td>No (Serverless copies data over AZs)</td></tr><tr><td>Threads</td><td>One main thread (plus I/O threads)</td><td>Many</td></tr><tr><td>Choose for</td><td>Almost everything: sessions, leaderboards, rate limits, pub/sub</td><td>Very simple caching</td></tr></tbody></table></div>
+<p><b>Valkey</b> is the open-source follower of Redis, and it is cheaper on AWS. <b>ElastiCache Serverless</b> needs no node planning.</p>
+<div class="table-wrap"><table><thead><tr><th>Pattern</th><th>How</th><th>Good</th><th>Bad</th></tr></thead><tbody><tr><td><b>Lazy loading</b> (cache-aside)</td><td>Read cache → miss → DB → store</td><td>Only used data is cached</td><td>First read slow, can be old</td></tr><tr><td><b>Write-through</b></td><td>Every write also goes to the cache</td><td>Always fresh</td><td>Writes slower, unused data cached</td></tr><tr><td><b>TTL</b></td><td>Copies end after a time</td><td>Simple safety net</td><td>Choose the time wisely</td></tr></tbody></table></div>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Item is bigger than 400 KB</td><td>Put the file in S3 and the link in DynamoDB</td><td>Hard limit</td></tr><tr><td>Throttled, but the table has free capacity</td><td><b>Hot partition</b>: better key, write sharding, DAX</td><td>About 1,000 WCU and 3,000 RCU per partition</td></tr><tr><td>A query needs a new filter</td><td>Add a <b>GSI</b>. A filter expression saves no money</td><td>Filters work <b>after</b> the read</td></tr><tr><td>Read right after write shows the old value</td><td><code>ConsistentRead: true</code> on the table</td><td>Not possible on a GSI</td></tr><tr><td>Two users buy the last ticket</td><td>Conditional write</td><td>The second one fails with <code>ConditionalCheckFailed</code></td></tr><tr><td>Reports on DynamoDB</td><td>Export to S3 + Athena, or zero-ETL</td><td>Never scan production</td></tr><tr><td>Cache failed and then the database failed too</td><td>Too many reads at once</td><td>Replicas in several AZs, short TTL jitter, limit the load on the DB</td></tr><tr><td>Memory full in the cache</td><td><b>Eviction</b>, for example <code>allkeys-lru</code></td><td>Watch the <code>Evictions</code> metric</td></tr><tr><td>Cache for a leaderboard</td><td>Sorted set</td><td>The rank of a player in one command</td></tr><tr><td>Private Lambda reaches DynamoDB without NAT</td><td><b>Gateway endpoint</b>, free</td><td></td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>An online shop's product page reads the database 50,000 times per second. Improve it. <span class="lvl">SAA</span></summary>
+<p>Most reads are the same few products. CloudFront for the page and images, ElastiCache for product data with a TTL and deletion on change, read replicas for the rest. Then say what happens when the cache is empty: warm it before the sale.</p>
+</details>
+<details class="qa"><summary>Design a DynamoDB table for a chat app. <span class="lvl">Interview</span></summary>
+<p>List the queries: (1) messages of a chat, newest first; (2) chats of a user. Partition key <code>CHAT#id</code>, sort key <code>MSG#timestamp#id</code> for (1). Items with <code>USER#id</code> + <code>CHAT#id</code>, or a GSI, for (2). Very active groups: add a time bucket to the key (<code>CHAT#7#2026-12</code>). TTL if messages expire. Streams push notifications.</p>
+</details>
+<details class="qa"><summary>How do you keep cache and database consistent? <span class="lvl">Interview</span></summary>
+<p>You cannot do it perfectly without a high price. Common: update the database, then <b>delete</b> the key (do not write the new value: two writers can arrive in the wrong order), and always set a TTL as a safety net. For stronger needs, delete keys from the change stream, or do not cache this data. State which staleness the product accepts.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/compute.js"></script>
+<script>NCA.mount()</script>
+<script src="assets/js/calc.js"></script>
+</body>
+</html>

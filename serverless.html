@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lambda, API Gateway & Step Functions | AWS Guide</title>
+<meta name="description" content="Run code without servers: it starts when something happens, scales by itself, and costs nothing while it waits.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="serverless">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Lambda, API Gateway & Step Functions</h1>
+<p class="lead">Run code without servers: it starts when something happens, scales by itself, and costs nothing while it waits.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>You upload a function. An <b>event</b> (an HTTP request, a new file, a queue message, a clock) starts it. AWS runs as many copies as needed and you pay per millisecond.</p>
+<div class="arch" data-arch="sls"></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-lambda-cold">cold starts, warm starts and concurrency</a></p>
+<div class="anim" id="anim-lambda-cold" data-anim="lambda-cold"></div>
+<h2>Lambda limits</h2>
+<div class="table-wrap"><table><thead><tr><th>Limit</th><th>Value</th><th>If you need more</th></tr></thead><tbody><tr><td>Time</td><td><b>30 minutes</b> <span class="y26">2026</span> (was 15); default 3 s</td><td>Step Functions, ECS/Fargate, Batch, <b>durable functions</b></td></tr><tr><td>Memory</td><td>128 MB – 10,240 MB. <b>CPU grows with memory</b>: 1 vCPU at 1,769 MB</td><td>Lambda Managed Instances (32 GB), containers</td></tr><tr><td>Request and response</td><td>6 MB direct, 1 MB asynchronous</td><td>Put the file in S3; response streaming up to 200 MB</td></tr><tr><td>Package</td><td>250 MB unzipped, or a 10 GB container image</td><td>EFS or S3 Files</td></tr><tr><td><code>/tmp</code></td><td>512 MB – 10 GB</td><td>EFS or S3</td></tr><tr><td>Concurrency</td><td>1,000 per Region by default (soft)</td><td>Ask for more; +1,000 every 10 s per function</td></tr></tbody></table></div>
+<div class="callout tip"><span class="label">New in 2026</span><p>Lambda functions can now run for <b>30 minutes</b>. Many exam questions still say 15: "the job takes 20 minutes" was the classic reason *against* Lambda. If the choices contain Fargate or Batch for a 20-minute job, choose them in the exam.</p></div>
+<div class="panel" id="conc"><div class="controls"><label>Requests per second <input id="co-r" type="number" value="300" min="0"></label><label>Duration (ms) <input id="co-d" type="number" value="400" min="0"></label></div><div class="output" id="conc-out"></div></div>
+<h3>Three ways to call a function</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>Synchronous</th><th>Asynchronous</th><th>Event source mapping (polling)</th></tr></thead><tbody><tr><td>Who</td><td>API Gateway, ALB, function URL</td><td>S3, SNS, EventBridge</td><td><b>SQS, Kinesis, DynamoDB Streams, Kafka</b></td></tr><tr><td>If it fails</td><td>The caller gets the error</td><td><b>2 more tries</b>, then a dead-letter queue or failure destination</td><td>SQS: message comes back. Streams: <b>the shard is blocked</b> until success or expiry</td></tr></tbody></table></div>
+<h3>Newer kinds of Lambda</h3>
+<ul><li><b>Durable functions</b>: write a long workflow as normal code. It can wait for up to a year without paying for the wait.</li><li><b>Lambda Managed Instances</b>: Lambda on EC2 types that you choose. For steady, high load, with Savings Plans.</li><li><b>Web functions</b> <span class="y26">2026</span>: a normal Node.js web server, with several requests at the same time in one environment.</li><li><b>MicroVMs</b> <span class="y26">2026</span>: separate small machines for up to 8 hours, for running code that you do not trust, such as code from an AI agent.</li></ul>
+<h3>Lambda in a VPC</h3>
+<p>A function has internet by default, but it cannot reach your private database. Put it in the VPC and it can, but then it <b>loses the internet</b>, even in a public subnet. Add a NAT gateway, or VPC endpoints for AWS services.</p>
+<h2>API Gateway</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>REST API</th><th>HTTP API</th><th>WebSocket API</th></tr></thead><tbody><tr><td>Price per million</td><td>About $3.50</td><td>About <b>$1.00</b></td><td>By message + connection time</td></tr><tr><td>Good for</td><td><b>API keys, usage plans, caching, WAF, private, request checks, canary</b></td><td>Simple proxy to Lambda or HTTP, JWT login</td><td>Chat, live updates</td></tr><tr><td>Login</td><td>IAM, Cognito, Lambda authorizer, JWT <span class="y26">2026</span></td><td>IAM, JWT, Lambda authorizer</td><td>IAM, Lambda authorizer</td></tr></tbody></table></div>
+<ul><li>The backend has <b>29 seconds</b> by default (can be raised for Regional REST APIs). Longer work: answer <code>202 Accepted</code> at once, work in the background, let the client ask for the result or push it.</li><li>Limits: 10,000 requests per second per Region by default. Over it, clients get <b>429</b>.</li><li><b>AppSync</b> = managed <b>GraphQL</b> with live updates. <b>Function URL</b> = the simplest HTTPS address for one function. <b>ALB → Lambda</b> also works.</li></ul>
+<h2>Step Functions</h2>
+<p>Draw a workflow of steps with retries, choices, parallel branches and waiting for a person.</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-sfn-saga">undo half a booking when the payment fails</a></p>
+<div class="anim" id="anim-sfn-saga" data-anim="sfn-saga"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Standard</th><th>Express</th></tr></thead><tbody><tr><td>Longest run</td><td>1 year</td><td>5 minutes</td></tr><tr><td>Runs each step</td><td><b>Exactly once</b></td><td>At least once (at most once if synchronous)</td></tr><tr><td>Price by</td><td>Steps</td><td>Number, time and memory</td></tr><tr><td>For</td><td>Orders, approvals, long jobs</td><td>Millions of short events</td></tr></tbody></table></div>
+<p><b>Orchestration</b> (Step Functions: one conductor knows the whole process) or <b>choreography</b> (EventBridge: services react to events, nobody knows everything). Use the first inside one business process, the second between teams.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Function is slow only sometimes</td><td>Cold start: provisioned concurrency, SnapStart, smaller package</td><td>See the animation</td></tr><tr><td>More memory makes it cheaper</td><td>Possible: more CPU, shorter time</td><td>Test with *Lambda Power Tuning*</td></tr><tr><td>One function uses all concurrency, others fail</td><td><b>Reserved concurrency</b> on it</td><td>It is a limit *and* a guarantee. <b>0 = switched off</b></td></tr><tr><td>Same event is handled twice</td><td>Make it <b>idempotent</b> (store the event ID in DynamoDB with a condition)</td><td>Asynchronous events and queues are at-least-once</td></tr><tr><td>SQS → Lambda: one bad message fails the whole batch</td><td><b>Report batch item failures</b></td><td>Otherwise good messages run again</td></tr><tr><td>SQS visibility timeout</td><td>At least <b>6 ×</b> the function timeout</td><td>AWS advice</td></tr><tr><td>Kinesis processing stands still</td><td>Bad record: split the batch, set maximum retries, failure destination</td><td>Order in the shard must be kept</td></tr><tr><td>Lambda in a VPC cannot call S3</td><td>Gateway endpoint</td><td>No internet there</td></tr><tr><td>Database gets too many connections</td><td>RDS Proxy</td><td>One connection per environment</td></tr><tr><td>Secrets</td><td>Secrets Manager or Parameter Store with the caching extension</td><td>Not in plain environment variables</td></tr><tr><td>Steady load, 24/7, high CPU</td><td>Fargate or EC2 is cheaper</td><td>Serverless is best for uneven load</td></tr><tr><td>Function calls itself for ever</td><td>AWS stops some loops after about 16 rounds; alarm on cost</td><td>S3 → Lambda → the same bucket</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>An API call starts a report that takes 10 minutes. The client gets a timeout. Fix it. <span class="lvl">SAA</span></summary>
+<p>Make it asynchronous. API Gateway puts a message in SQS (or starts Step Functions) and returns a job ID with 202. A worker creates the report, saves it to S3 and updates the status in DynamoDB. The client asks for the status, or gets a WebSocket message or an email with a presigned URL.</p>
+</details>
+<details class="qa"><summary>When is Lambda the wrong choice? <span class="lvl">Interview</span></summary>
+<p>Steady high traffic (price), very low and constant latency needs, long or stateful connections, more than 10 GB of memory, special hardware or OS access, and existing large apps that expect to run all the time. Then use containers. Say the crossover: at constant load, a small Fargate task is often several times cheaper.</p>
+</details>
+<details class="qa"><summary>What does idempotent mean, and how do you build it? <span class="lvl">Interview</span></summary>
+<p>Doing it twice has the same result as once. The client sends an <b>idempotency key</b>. The function writes the key to DynamoDB with "only if it does not exist". If the write fails, the work was already done: return the saved result. Let the key expire with TTL. The library *Powertools for AWS Lambda* has this built in.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/apps.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script>NCA.mount()</script>
+<script src="assets/js/calc.js"></script>
+</body>
+</html>

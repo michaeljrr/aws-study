@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAM, accounts & organisations | AWS Guide</title>
+<meta name="description" content="IAM decides who can do what. Almost every &quot;Access Denied&quot;, and almost every security interview question, comes back to the rules on this page.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="iam">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>IAM, accounts & organisations</h1>
+<p class="lead">IAM decides who can do what. Almost every "Access Denied", and almost every security interview question, comes back to the rules on this page.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>Every request to AWS has three parts: <b>who</b> is asking (principal), <b>what</b> they want to do (action), and <b>on what</b> (resource). IAM compares the request with the policies. The start position is always <b>no</b>.</p>
+<div class="table-wrap"><table><thead><tr><th>Thing</th><th>What it is</th><th>Use it for</th></tr></thead><tbody><tr><td><b>Root user</b></td><td>The email that opened the account. Can do everything</td><td>Almost nothing. Turn on MFA, delete its access keys, lock it away</td></tr><tr><td><b>IAM user</b></td><td>A permanent name with a password or access keys</td><td>Rarely: only for something that cannot use a role</td></tr><tr><td><b>Group</b></td><td>A list of users</td><td>Giving the same policy to many users. A group cannot contain a group, and is not a principal</td></tr><tr><td><b>Role</b></td><td>Permissions that someone <b>borrows</b> for a limited time</td><td>EC2, Lambda, other accounts, people from your company login. The default answer</td></tr><tr><td><b>Policy</b></td><td>A JSON document with allows and denies</td><td>Attached to users, groups, roles or resources</td></tr></tbody></table></div>
+<pre><code>{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject"],
+    "Resource": "arn:aws:s3:::reports/*",
+    "Condition": { "Bool": { "aws:SecureTransport": "true" } }
+  }]
+}</code></pre>
+<p>Read it aloud: "Allow reading objects in the <code>reports</code> bucket, but only over HTTPS." <b>PARC</b> helps you to remember the parts: Principal, Action, Resource, Condition. A resource policy names the principal; an identity policy does not need to, because it is attached to one.</p>
+<h2>How AWS decides</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-iam-eval">one request going through all the checks</a></p>
+<div class="anim" id="anim-iam-eval" data-anim="iam-eval"></div>
+<p>The order in words:</p>
+<ol><li>An <b>explicit Deny</b> anywhere wins. Always.</li><li>The <b>SCP</b> and <b>RCP</b> of the organisation must allow it.</li><li>A <b>permissions boundary</b> or session policy, if there is one, must allow it.</li><li>Then an <b>Allow</b> is needed from an identity policy or a resource policy.</li><li>If nothing says Allow, the answer is <b>no</b> (implicit deny).</li></ol>
+<div class="table-wrap"><table><thead><tr><th>Policy type</th><th>Attached to</th><th>Gives permission?</th><th>Remember</th></tr></thead><tbody><tr><td>Identity policy</td><td>User, group, role</td><td>Yes</td><td>The normal one</td></tr><tr><td>Resource policy</td><td>S3 bucket, SQS queue, KMS key, Lambda function…</td><td>Yes, also to <b>other accounts</b></td><td>Has a <code>Principal</code></td></tr><tr><td>Permissions boundary</td><td>User or role</td><td><b>No</b>, only a maximum</td><td>Lets developers create roles without giving themselves more power</td></tr><tr><td>SCP (service control policy)</td><td>OU or account</td><td><b>No</b>, only a maximum</td><td>Does <b>not</b> affect the management account or service-linked roles</td></tr><tr><td>RCP (resource control policy)</td><td>OU or account</td><td><b>No</b>, only a maximum for your <b>resources</b></td><td>"Nobody outside our organisation can read our buckets"</td></tr><tr><td>Session policy</td><td>One temporary session</td><td><b>No</b>, only a maximum</td><td>Passed when the role is assumed</td></tr></tbody></table></div>
+<div class="callout warn"><span class="label">Trap</span><p><b>Same account</b>: an Allow in the identity policy *or* the resource policy is enough. <b>Cross-account</b>: you need *both*. The exception to learn is <b>KMS</b>: the key policy must allow access, or must delegate to IAM. An IAM policy alone is not enough.</p></div>
+<h2>Roles and temporary credentials</h2>
+<p>A role has two sides. The <b>trust policy</b> says who may assume it. The <b>permission policy</b> says what they can do then. AWS STS gives out keys that expire (15 minutes to 12 hours; 1 hour by default).</p>
+<p class="small an-link">▶ Step by step: <a href="#anim-iam-assume">a server in account A reads a bucket in account B</a></p>
+<div class="anim" id="anim-iam-assume" data-anim="iam-assume"></div>
+<div class="table-wrap"><table><thead><tr><th>Who needs access</th><th>Correct answer</th><th>Wrong answer</th></tr></thead><tbody><tr><td>Code on EC2</td><td><b>Instance profile</b> (role for EC2)</td><td>Access keys in a file</td></tr><tr><td>Lambda function</td><td><b>Execution role</b></td><td>Keys in environment variables</td></tr><tr><td>ECS task</td><td><b>Task role</b> (each task gets its own)</td><td>The role of the EC2 host</td></tr><tr><td>Pod in EKS</td><td><b>EKS Pod Identity</b> (or IRSA)</td><td>The role of the node</td></tr><tr><td>Employees</td><td><b>IAM Identity Center</b> with your company login</td><td>An IAM user for each person</td></tr><tr><td>Users of your mobile app</td><td><b>Cognito</b></td><td>IAM users</td></tr><tr><td>Another AWS account</td><td>Cross-account <b>role</b></td><td>Sharing keys</td></tr><tr><td>A software vendor's account</td><td>Role with an <b>external ID</b></td><td>A role without one ("confused deputy" problem)</td></tr><tr><td>Servers outside AWS</td><td><b>IAM Roles Anywhere</b> (X.509 certificates)</td><td>Long-lived keys</td></tr><tr><td>GitHub Actions</td><td><b>OIDC</b> identity provider + role</td><td>Keys stored in GitHub</td></tr></tbody></table></div>
+<p><b>The confused deputy</b>: a vendor works for you and for your enemy. The enemy tells the vendor "my role is…" and gives *your* role's ARN. An <b>external ID</b>, unique for each customer, stops this. For AWS services, use the conditions <code>aws:SourceArn</code> and <code>aws:SourceAccount</code>.</p>
+<h2>Many accounts: AWS Organizations</h2>
+<p>An account is the strongest wall in AWS. Use one for each environment or team, so that a mistake in "dev" cannot touch "prod", and costs are clear.</p>
+<div class="arch" data-arch="org"></div>
+<ul><li><b>Consolidated billing</b>: one bill. Volume discounts, Savings Plans and Reserved Instances are shared over all accounts.</li><li><b>SCPs</b> set limits, for example "no Regions except Singapore" or "nobody may turn off CloudTrail".</li><li><b>Control Tower</b> builds this for you: a landing zone, an <b>Account Factory</b>, and <b>controls</b> (preventive = SCP, detective = Config rule, proactive = checks before CloudFormation creates something).</li><li><b>RAM</b> (Resource Access Manager) shares one resource, such as a subnet or a Transit Gateway, with other accounts.</li><li><b>Central root management</b> removes the root passwords of the member accounts, so there is nothing to steal.</li></ul>
+<pre><code>{
+  "Effect": "Deny",
+  "NotAction": ["iam:*", "organizations:*", "route53:*", "cloudfront:*", "support:*"],
+  "Resource": "*",
+  "Condition": { "StringNotEquals": { "aws:RequestedRegion": ["ap-southeast-1"] } }
+}</code></pre>
+<p>This is the well-known "allow only these Regions" SCP. The <code>NotAction</code> list leaves out the <b>global</b> services, which run in us-east-1. If you forget it, you lock yourself out of IAM.</p>
+<h2>Identity Center, Cognito and Directory Service</h2>
+<div class="table-wrap"><table><thead><tr><th>Service</th><th>Who logs in</th><th>One line</th></tr></thead><tbody><tr><td><b>IAM Identity Center</b> (was AWS SSO)</td><td>Your <b>employees</b>, to many accounts and apps</td><td>Connects to Entra ID, Okta or its own directory; <b>permission sets</b> become roles in each account</td></tr><tr><td><b>Cognito user pool</b></td><td><b>Customers</b> of your app</td><td>Sign-up, sign-in, MFA, social login. Result: a JWT token</td></tr><tr><td><b>Cognito identity pool</b></td><td>Customers of your app</td><td>Swaps a token for <b>temporary AWS credentials</b>, for example to upload straight to S3</td></tr><tr><td><b>AWS Managed Microsoft AD</b></td><td>Windows servers and employees</td><td>A real Active Directory, can <b>trust</b> your own AD</td></tr><tr><td><b>AD Connector</b></td><td>Employees</td><td>A proxy to your own AD; stores nothing in AWS</td></tr><tr><td>Simple AD <span class="old">old</span></td><td>–</td><td>Closed to new customers, but it can still appear as an exam option</td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p>User pool = *who are you?* (authentication). Identity pool = *what may you do in AWS?* (authorisation). They are often used together.</p></div>
+<h2>Finding and removing too much access</h2>
+<ul><li><b>IAM Access Analyzer</b>: finds resources shared outside your account or organisation, finds unused access, and can <b>write a policy from CloudTrail activity</b>.</li><li><b>Credential report</b>: a CSV with every user, and the age of passwords and keys.</li><li><b>Last accessed information</b>: the services a role has really used. Remove the rest.</li><li><b>Policy simulator</b>: test a policy before you attach it.</li></ul>
+<p><b>ABAC</b> (attribute-based access control) uses tags instead of long lists: "allow if the tag <code>team</code> on the resource equals the tag <code>team</code> on the person". New projects then need no policy change. It scales better than RBAC, but only if you also control who may change tags.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Admin in a member account gets Access Denied</td><td>Look for an <b>SCP</b></td><td>An admin policy cannot beat an SCP</td></tr><tr><td>SCP allows S3, but the user still cannot use it</td><td>Add an IAM policy</td><td>An SCP never grants anything</td></tr><tr><td>A new SCP blocks everyone</td><td><code>FullAWSAccess</code> was removed</td><td>Without any Allow in the SCP chain, everything is denied</td></tr><tr><td>The SCP does not work on one account</td><td>It is the <b>management account</b></td><td>SCPs never apply there. Do not run workloads in it</td></tr><tr><td>User can list the bucket but not read files</td><td>ARN is wrong</td><td><code>ListBucket</code> needs <code>arn:aws:s3:::b</code>; <code>GetObject</code> needs <code>arn:aws:s3:::b/*</code></td></tr><tr><td>S3 read allowed, still Access Denied</td><td><code>kms:Decrypt</code> is missing</td><td>The object is encrypted with your KMS key</td></tr><tr><td>You assume a role and lose your old permissions</td><td>Normal</td><td>A role <b>replaces</b> your permissions. With a resource policy you keep them</td></tr><tr><td>"Require MFA to delete"</td><td>Condition <code>aws:MultiFactorAuthPresent</code></td><td>Add it to the policy, or to the trust policy</td></tr><tr><td>"Only from our office network"</td><td>Condition <code>aws:SourceIp</code></td><td>Does not work for traffic through a <b>VPC endpoint</b>; use <code>aws:SourceVpce</code> there</td></tr><tr><td>"Only accounts in our organisation"</td><td>Condition <code>aws:PrincipalOrgID</code></td><td>Better than a list of account numbers</td></tr><tr><td>A developer can create a role that is stronger than their own</td><td>Permissions boundary, and limit <code>iam:PassRole</code></td><td><code>PassRole</code> decides which roles someone can give to a service</td></tr><tr><td>Access keys leaked to GitHub</td><td>Deactivate the key, <b>revoke old sessions</b>, check CloudTrail, rotate</td><td>Deleting the key alone does not end sessions that already exist</td></tr><tr><td>IAM user limit of 5,000</td><td>Use federation</td><td>An application with a million users needs Cognito</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>What should you do with the root user? <span class="lvl">CLF</span></summary>
+<p>Turn on MFA (AWS now requires it), delete any access keys, and use it only for the few tasks that need root, such as closing the account or changing the account email. For daily work use Identity Center or a role.</p>
+</details>
+<details class="qa"><summary>An application on EC2 needs to read from S3. How do you give access? <span class="lvl">SAA</span></summary>
+<p>Create a role with only the actions and the bucket that it needs, and attach it with an instance profile. The SDK gets temporary keys from the metadata service and renews them itself. Require <b>IMDSv2</b>, so that a bug in the app (SSRF) cannot easily steal those keys. Never put keys on the server.</p>
+</details>
+<details class="qa"><summary>Explain how you would investigate an Access Denied error. <span class="lvl">Interview</span></summary>
+<p>"First I read the message: newer messages say *which type of policy* denied it. Then: (1) Am I who I think I am? <code>aws sts get-caller-identity</code>. (2) Is there an explicit Deny in the identity policy, the resource policy or an SCP? (3) Is there an Allow for this exact action and ARN? (4) Is a boundary or session policy in the way? (5) Does the resource use KMS? (6) Do conditions fail, such as MFA, source IP or VPC endpoint? CloudTrail shows the request, and the policy simulator lets me test it."</p>
+</details>
+<details class="qa"><summary>How would you give 500 engineers access to 80 accounts? <span class="lvl">Interview</span></summary>
+<p>Identity Center connected to the company's identity provider, with groups created there and synchronised by SCIM. A few permission sets (read-only, developer, admin), each assigned to group + account. Short sessions, MFA at the identity provider, and SCPs as guardrails. When a person leaves, disabling one login removes access everywhere. Add an emergency "break glass" role with an alarm on its use.</p>
+</details>
+<details class="qa"><summary>What does least privilege mean in practice? <span class="lvl">Interview</span></summary>
+<p>Nobody writes the perfect policy on day one. Start with a narrow policy, use Access Analyzer to generate one from real activity, remove what "last accessed" shows as unused, and repeat. Put broad limits in SCPs, so that a mistake in one role stays small.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/network.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

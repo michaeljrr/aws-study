@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question bank | AWS Guide</title>
+<meta name="description" content="Original exam-style questions with explanations. By default you see your weakest questions first. Results stay in this browser.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="quiz">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Question bank</h1>
+<p class="lead">Original exam-style questions with explanations. By default you see your weakest questions first. Results stay in this browser.</p>
+<div class="meta-row" data-progress></div>
+<div class="panel">
+  <div class="panel-head"><h4>Topics</h4><span class="spacer"></span><button class="btn secondary" id="qz-all">All</button><button class="btn secondary" id="qz-none">None</button></div>
+  <div class="toggle-row" id="topics"></div>
+  <div class="controls" style="margin:0">
+    <label>Exam<select id="qz-exam"><option value="">Both exams</option><option value="CLF">Cloud Practitioner</option><option value="SAA">Solutions Architect</option></select></label>
+    <label>Order<select id="qz-order"><option value="weak">Weakest first</option><option value="random">Random</option></select></label>
+  </div>
+</div>
+<h2>Practice</h2>
+<div class="stat-strip" id="qz-session"></div>
+<div id="qz-area"></div>
+<p class="fc-keys"><kbd>A</kbd>–<kbd>E</kbd> choose · <kbd>Enter</kbd> check / next</p>
+<h2>Your results by topic</h2>
+<div class="panel"><div class="topic-bars" id="qz-stats"></div></div>
+<p><button class="btn bad" id="qz-reset">Delete my results</button></p>
+
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/data/questions.js"></script>
+<script src="assets/js/qcard.js"></script>
+<script src="assets/js/quiz.js"></script>
+</body>
+</html>

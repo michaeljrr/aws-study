@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture walkthroughs | AWS Guide</title>
+<meta name="description" content="Eight designs that appear again and again in interviews. For each: ask, draw, explain the hard part, say what breaks. Cover the picture and draw it yourself first.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="designs">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Architecture walkthroughs</h1>
+<p class="lead">Eight designs that appear again and again in interviews. For each: ask, draw, explain the hard part, say what breaks. Cover the picture and draw it yourself first.</p>
+<div class="meta-row" data-progress></div>
+<h2>1. A web app that must not go down</h2>
+<p><b>Ask:</b> how many users, in which countries, how long may it be down, what data?</p>
+<div class="arch" data-arch="d-web"></div>
+<ul><li><b>Path of a request</b>: Route 53 → CloudFront (static files from S3, WAF) → ALB → app servers in several zones → cache → Aurora.</li><li><b>Why so</b>: the servers are stateless, so any of them can die. Sessions are in ElastiCache. Aurora fails over in seconds.</li><li><b>What breaks first?</b> The database. Order of help: indexes → cache → read replicas → bigger writer.</li><li><b>Security</b>: only CloudFront is public; private subnets; security groups chained; secrets in Secrets Manager.</li><li><b>Cheaper version</b> for a small company: two small Fargate tasks, RDS Multi-AZ, no cache.</li><li><b>Follow-up "a Region fails"</b>: Aurora Global Database + warm standby + Route 53 failover. Say what it costs.</li></ul>
+<h2>2. URL shortener</h2>
+<p><b>Ask:</b> links per day? How long do they live? Do we need statistics?</p>
+<div class="arch" data-arch="d-url"></div>
+<ul><li><b>Numbers</b>: 100 million new links a month ≈ 40 writes per second; 100:1 reads ≈ 4,000 per second. 500 bytes each ≈ 50 GB a month. Small!</li><li><b>The key</b>: 7 characters of base62 = 62^7 ≈ 3.5 trillion links. Random key + conditional write ("only if it does not exist"). Try again after a collision. Do not use a simple counter: others could guess the links.</li><li><b>Table</b>: partition key <code>code</code>, attributes <code>url</code>, <code>owner</code>, TTL <code>expires</code>. One key, one read: perfect for DynamoDB.</li><li><b>301 or 302?</b> 301 is cached by browsers: fast, but you lose the statistics. 302 counts every click.</li><li><b>Click statistics</b>: do not write them during the redirect. Send to Firehose → S3 → Athena.</li><li><b>Hot link</b>: CloudFront caches the redirect.</li></ul>
+<h2>3. Image processing</h2>
+<p><b>Ask:</b> how large, how many, how fast must the result be there?</p>
+<div class="arch" data-arch="d-img"></div>
+<ul><li>The API gives a <b>presigned URL</b>. The browser uploads directly to S3.</li><li>S3 event → SQS → workers (Lambda for images, Fargate or Batch for long work).</li><li><b>Why a queue between S3 and Lambda?</b> Peaks, retries, a dead-letter queue, and control of the speed.</li><li><b>Twice the same event?</b> The result has the same name, so writing it twice is harmless.</li><li><b>How does the user know?</b> The status is in DynamoDB; ask every second, or push over WebSocket.</li><li>Uploads are dangerous: check type and size, scan with GuardDuty Malware Protection for S3.</li></ul>
+<h2>4. Flash sale: 100,000 buyers, 1,000 items</h2>
+<p><b>Ask:</b> may we sell one too many? (Usually no.) Must it be fair?</p>
+<div class="arch" data-arch="d-sale"></div>
+<ul><li><b>Never sell twice</b>: one atomic conditional write.</li></ul>
+<pre><code>UpdateExpression:     SET stock = stock - :one
+ConditionExpression:  stock &gt;= :one</code></pre>
+<ul><li><b>One item, thousands of writes per second</b> is a hot key. Split the stock: 10 rows with 100 items each, and choose one at random.</li><li><b>Reserve, then pay</b>: the reservation ends after 10 minutes. Do not trust TTL for this (it can be late): check the time in the code, and use EventBridge Scheduler to put the item back.</li><li><b>Payment twice?</b> An idempotency key at the payment provider.</li><li><b>Before the sale</b>: scheduled scaling, a load test, higher quotas, a waiting-room page.</li><li><b>Bots</b>: WAF Bot Control, rate limits, login needed.</li></ul>
+<h2>5. Chat</h2>
+<p><b>Ask:</b> groups? How large? History? Read receipts?</p>
+<div class="arch" data-arch="d-chat"></div>
+<ul><li><b>WebSocket</b>: the connection stays open, so the server can push. On <code>$connect</code>, save user → connection ID.</li><li><b>Messages table</b>: partition key <code>chatId</code>, sort key <code>time#id</code> → "last 50 messages" is one query.</li><li><b>Order</b>: the server gives the time, not the phone.</li><li><b>Offline</b>: save, then mobile push (SNS). When the app opens: "give me everything after message X".</li><li><b>Large groups</b>: 10,000 members = 10,000 pushes for one message. Do it in the background, with a queue; for very large groups let the clients ask.</li><li><b>Other way</b>: AppSync Events, or your own servers on Fargate with ElastiCache pub/sub when connections are very many and always busy.</li></ul>
+<h2>6. Real-time events from devices</h2>
+<p><b>Ask:</b> events per second? How fast is the alarm needed? Keep raw data for how long?</p>
+<div class="arch" data-arch="d-stream"></div>
+<ul><li><b>Numbers</b>: 50,000 events per second × 1 KB = 50 MB/s = 50 shards for writing (1 MB/s each), or on-demand mode.</li><li><b>Fast path</b>: Flink computes windows ("5 errors in 1 minute") → alarm. <b>Slow path</b>: Firehose → Parquet in S3 → Athena.</li><li><b>Partition key</b> = device ID: order for each device, and no hot shard.</li><li><b>Late events</b> are normal: use the time of the event, not of the arrival.</li><li><b>Devices</b> connect with <b>IoT Core</b> (MQTT, a certificate for each device). It sends to Kinesis by a rule.</li></ul>
+<h2>7. Video on demand</h2>
+<p><b>Ask:</b> live or stored? Countries? Free or paid?</p>
+<div class="arch" data-arch="d-video"></div>
+<ul><li>Upload → S3 → Step Functions → <b>MediaConvert</b> makes several qualities as <b>HLS</b> pieces → S3 → CloudFront.</li><li><b>The network is the cost.</b> One hour of HD is about 3 GB; one million hours = 3 PB. So: a high cache hit ratio, good compression, a contract price for CloudFront.</li><li><b>Paid content</b>: signed cookies; DRM for film studios.</li><li><b>Live</b>: MediaLive → MediaPackage → CloudFront, or the simple managed service <b>IVS</b>.</li><li><b>Cheaper storage</b>: old, unpopular videos in Intelligent-Tiering; make rare qualities only when asked.</li></ul>
+<h2>8. SaaS for many companies (multi-tenant)</h2>
+<p><b>Ask:</b> how many customers, how different in size, which rules (health, banks)?</p>
+<div class="arch" data-arch="d-saas"></div>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>Good</th><th>Bad</th></tr></thead><tbody><tr><td><b>Silo</b>: own account or database</td><td>Strong wall, easy to see cost, no noisy neighbour</td><td>Expensive, many things to update</td></tr><tr><td><b>Pool</b>: everything shared</td><td>Cheap, one deployment</td><td>One mistake shows data of others</td></tr><tr><td><b>Bridge</b>: shared app, own database or schema</td><td>Middle</td><td>More databases to manage</td></tr></tbody></table></div>
+<ul><li><b>The most important point</b>: the tenant ID comes from the <b>signed token</b>, never from the request. Enforce it a second time at the data: IAM condition <code>dynamodb:LeadingKeys</code>, or row-level security in PostgreSQL.</li><li><b>Noisy neighbour</b>: limits for each customer (API Gateway usage plans), SQS fair queues.</li><li><b>Cost for each customer</b>: tags in the silo, measured use in the pool.</li></ul>
+<h2>A checklist for your own design</h2>
+<p>Requirements repeated ✓ numbers ✓ a simple version first ✓ every box has a reason ✓ zone failure ✓ database limits ✓ queue for slow work ✓ idempotency ✓ least privilege, encryption, private subnets ✓ alarms ✓ deployment and rollback ✓ cost ✓ "what I would do later" ✓</p>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/designs.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

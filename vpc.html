@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VPC networking | AWS Guide</title>
+<meta name="description" content="Your own private network inside AWS. If you can draw this page from memory, most architecture questions become easy.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="vpc">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>VPC networking</h1>
+<p class="lead">Your own private network inside AWS. If you can draw this page from memory, most architecture questions become easy.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>A <b>VPC</b> is a private network in one Region. You cut it into <b>subnets</b>, and each subnet lives in <b>exactly one AZ</b>. A <b>route table</b> on each subnet says where packets go. That is the only difference between "public" and "private":</p>
+<ul><li><b>Public subnet</b>: its route table sends <code>0.0.0.0/0</code> to an <b>internet gateway</b>.</li><li><b>Private subnet</b>: it does not. For downloads it may point to a <b>NAT gateway</b>.</li><li><b>Isolated subnet</b>: no route to the internet at all. Good for databases.</li></ul>
+<div class="arch" data-arch="vpc3"></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-vpc-route">how a route table picks the way for a packet</a></p>
+<div class="anim" id="anim-vpc-route" data-anim="vpc-route"></div>
+<p><b>The most specific route wins.</b> <code>10.0.0.0/16 → local</code> beats <code>0.0.0.0/0 → internet gateway</code> for a packet to <code>10.0.3.7</code>, because /16 is more specific than /0.</p>
+<h2>IP addresses and CIDR</h2>
+<p><code>10.0.0.0/16</code> means "the first 16 bits are fixed". The number of addresses is 2^(32 − prefix). A VPC or subnet can be from <b>/16 (65,536)</b> to <b>/28 (16)</b>. AWS keeps <b>5 addresses in every subnet</b>: the network address, the router (+1), DNS (+2), future use (+3) and the last one.</p>
+<div class="panel" id="cidr"><div class="controls"><label>CIDR block <input id="cidr-in" value="10.0.0.0/24" size="18" spellcheck="false"></label></div><div class="output" id="cidr-out"></div></div>
+<div class="table-wrap"><table><thead><tr><th>Prefix</th><th>Addresses</th><th>Usable in AWS</th><th>Typical use</th></tr></thead><tbody><tr><td>/16</td><td>65,536</td><td>– (the VPC)</td><td>A whole VPC</td></tr><tr><td>/20</td><td>4,096</td><td>4,091</td><td>Subnet for EKS pods</td></tr><tr><td>/24</td><td>256</td><td>251</td><td>Normal subnet</td></tr><tr><td>/27</td><td>32</td><td>27</td><td>Small load balancer subnet (the minimum for an ALB)</td></tr><tr><td>/28</td><td>16</td><td>11</td><td>The smallest: endpoints, Transit Gateway attachments</td></tr></tbody></table></div>
+<p>Plan addresses <b>before</b> you build. The primary range of a VPC cannot be changed later (you can add secondary ranges), and two networks with <b>overlapping ranges cannot be joined</b> by peering. <b>IPAM</b> plans and tracks ranges over many accounts. IPv6 addresses are free and all public; for "outbound only" use an <b>egress-only internet gateway</b>.</p>
+<h2>Getting out: internet gateway and NAT gateway</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-vpc-nat">a private server downloads an update</a></p>
+<div class="anim" id="anim-vpc-nat" data-anim="vpc-nat"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Internet gateway</th><th>NAT gateway</th></tr></thead><tbody><tr><td>Direction</td><td>In and out</td><td><b>Only out</b>: nobody outside can start a connection</td></tr><tr><td>Who uses it</td><td>Resources with a public IP</td><td>Private resources</td></tr><tr><td>Price</td><td>Free (but each public IPv4 address costs about $3.60 a month)</td><td>About $0.045 per hour <b>plus $0.045 per GB</b></td></tr><tr><td>Availability</td><td>Whole VPC, no work</td><td><b>Zonal</b>: one per AZ. <b>Regional</b> <span class="y26">2026</span>: one that covers all AZs</td></tr></tbody></table></div>
+<p><b>Zonal or regional NAT?</b> For years the right answer was "one NAT gateway in every AZ, each with its own route table". Now a <b>regional NAT gateway</b> does this by itself: one ID, no public subnet needed, and it grows into the zones where you have workloads. Growing into a new zone can take up to an hour. Exams may still expect the old answer: *one NAT gateway per AZ*. A <b>NAT instance</b> (your own EC2 server) is only for very small budgets; you must turn off its <b>source/destination check</b>.</p>
+<div class="callout warn"><span class="label">Trap</span><p>A NAT gateway has no security group, cannot be used through peering, and supports 55,000 connections at the same time to <b>one</b> destination for each IP address. If you see <code>ErrorPortAllocation</code>, add more IP addresses or use VPC endpoints.</p></div>
+<h2>Firewalls: security groups and network ACLs</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-vpc-sgnacl">a request passes the NACL and the security group, and the answer comes back</a></p>
+<div class="anim" id="anim-vpc-sgnacl" data-anim="vpc-sgnacl"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Security group</th><th>Network ACL</th></tr></thead><tbody><tr><td>Protects</td><td>A network interface (server, database, load balancer)</td><td>A whole subnet</td></tr><tr><td>Memory</td><td><b>Stateful</b>: the answer is allowed automatically</td><td><b>Stateless</b>: you must allow the answer too (ports 1024–65535)</td></tr><tr><td>Rules</td><td>Allow only</td><td>Allow <b>and deny</b></td></tr><tr><td>Order</td><td>All rules are read together</td><td>By number, the first match wins</td></tr><tr><td>Default</td><td>A new one: nothing in, everything out</td><td>The default NACL allows all; a <b>custom</b> one denies all</td></tr><tr><td>Best use</td><td>Normal access control</td><td>Blocking a bad IP range</td></tr></tbody></table></div>
+<p><b>The pattern to know: security groups that point to each other.</b> Do not write IP addresses. Write "allow port 3306 <b>from the security group of the app servers</b>". When Auto Scaling adds a server, it is allowed at once.</p>
+<pre><code>sg-alb   in: 443  from 0.0.0.0/0
+sg-app   in: 8080 from sg-alb
+sg-db    in: 3306 from sg-app</code></pre>
+<div class="callout exam"><span class="label">Exam</span><p>"Block one IP address" → <b>NACL</b> (security groups cannot deny) or WAF for HTTP. "It works in one direction only" → think of the stateless NACL and the ephemeral ports.</p></div>
+<h2>Private access to AWS services: endpoints</h2>
+<p>S3 and SQS have public addresses. Without an endpoint, a private server reaches them through the NAT gateway, and you pay for every GB.</p>
+<div class="arch" data-arch="endpoints"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Gateway endpoint</th><th>Interface endpoint (PrivateLink)</th></tr></thead><tbody><tr><td>Services</td><td><b>Only S3 and DynamoDB</b></td><td>Most AWS services, partners, and your own services</td></tr><tr><td>How</td><td>A route in the route table</td><td>A private IP (network interface) in your subnet</td></tr><tr><td>Price</td><td><b>Free</b></td><td>About $0.01 per hour per AZ + $0.01 per GB</td></tr><tr><td>From on-premises, or through peering/TGW</td><td><b>No</b></td><td><b>Yes</b></td></tr><tr><td>Control</td><td>Endpoint policy</td><td>Endpoint policy + security group</td></tr></tbody></table></div>
+<p><b>PrivateLink</b> also lets you offer *your* service to other VPCs: put it behind a Network Load Balancer, and customers create an interface endpoint. No peering is needed, address ranges may overlap, and they can reach only that service.</p>
+<h2>Connecting VPCs</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-vpc-peer">why peering is not transitive</a></p>
+<div class="anim" id="anim-vpc-peer" data-anim="vpc-peer"></div>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th><th>Because</th></tr></thead><tbody><tr><td>2 or 3 VPCs, cheap</td><td><b>VPC peering</b></td><td>No hourly price; works between accounts and Regions</td></tr><tr><td>Many VPCs, or VPN and Direct Connect too</td><td><b>Transit Gateway</b></td><td>A hub, transitive, with separate route tables</td></tr><tr><td>Only one service must be visible</td><td><b>PrivateLink</b></td><td>No network-level access</td></tr><tr><td>Overlapping addresses</td><td><b>PrivateLink</b>, a private NAT gateway, or TGW 1:1 NAT <span class="y26">2026</span></td><td>Peering is impossible</td></tr><tr><td>Service-to-service with names, auth and retries</td><td><b>VPC Lattice</b></td><td>Works at the application level across VPCs and accounts</td></tr><tr><td>Several accounts in one network</td><td><b>Shared VPC</b> (RAM)</td><td>The network team owns the subnets; other accounts put resources in them</td></tr></tbody></table></div>
+<h2>Seeing what happens</h2>
+<ul><li><b>VPC Flow Logs</b>: who talked to whom, on which port, ACCEPT or REJECT. No packet contents.</li><li><b>Reachability Analyzer</b>: "can A reach B, and if not, what blocks it?" It reads the configuration and sends no packets.</li><li><b>Network Access Analyzer</b>: finds network paths that should not exist.</li><li><b>Traffic Mirroring</b>: copies full packets to a security tool.</li><li><b>Network Firewall</b>: a managed firewall for the whole VPC: domain lists, intrusion prevention, stateful rules.</li><li><b>VPC Encryption Controls</b> <span class="y26">2026</span>: shows, or requires, encryption in transit inside the VPC.</li></ul>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Server in a "public" subnet has no internet</td><td>Check in order: public IP? route to the IGW? security group? NACL?</td><td>All four are needed</td></tr><tr><td>Private subnet in AZ b loses the internet when AZ a fails</td><td>The only NAT gateway was in AZ a</td><td>One per AZ, or a regional NAT gateway</td></tr><tr><td>NAT bill is very high</td><td><b>S3 gateway endpoint</b> (free)</td><td>Most NAT traffic is often S3, ECR images or logs</td></tr><tr><td>Request is accepted, but the answer is REJECTED in the flow log</td><td>NACL outbound rule</td><td>A security group would have remembered it</td></tr><tr><td>A↔B and B↔C are peered, A cannot reach C</td><td>Peering is not transitive</td><td>Add A↔C or use a Transit Gateway</td></tr><tr><td>Peering is active but nothing works</td><td>Routes on <b>both</b> sides, and security groups</td><td>Accepting the peering adds no routes</td></tr><tr><td>Database must download patches but never be reachable</td><td>Private subnet + NAT</td><td>Or no route at all, with RDS doing the patches</td></tr><tr><td>Subnet has no free addresses</td><td>Add a secondary CIDR and new subnets</td><td>A subnet cannot be resized</td></tr><tr><td>DNS names do not work in the VPC</td><td><code>enableDnsSupport</code> and <code>enableDnsHostnames</code></td><td>Both are needed for private hosted zones and endpoints</td></tr><tr><td>SSH to private servers without a bastion</td><td><b>SSM Session Manager</b> or <b>EC2 Instance Connect Endpoint</b></td><td>No open port 22, and logged</td></tr><tr><td>Lowest latency between servers</td><td><b>Cluster placement group</b>, same AZ</td><td>See <a href="ec2.html">EC2</a></td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>Design the network for a web app with a database. <span class="lvl">SAA</span></summary>
+<p>"One VPC, /16, at least two AZs. In each AZ three subnets: public for the load balancer, private for the app, isolated for the database. Outbound traffic goes through NAT, and S3 traffic through a gateway endpoint. Security groups are chained: load balancer → app → database. No bastion; Session Manager instead. Flow logs are on." Draw it while you speak.</p>
+</details>
+<details class="qa"><summary>What is the difference between a security group and a NACL? Why have both? <span class="lvl">Interview</span></summary>
+<p>Say stateful/stateless, instance/subnet, allow-only/allow-and-deny. Then give the opinion: security groups do 95% of the work; NACLs are a broad second layer, useful for a quick block or for a rule that no team can weaken by mistake.</p>
+</details>
+<details class="qa"><summary>A private EC2 instance cannot reach the internet. Debug it. <span class="lvl">Interview</span></summary>
+<p>Follow the packet: route table of the subnet → does <code>0.0.0.0/0</code> go to a NAT gateway? → is the NAT available, with an Elastic IP, in a subnet with a route to the IGW? → security group outbound → NACL in both directions, on both subnets → DNS → the proxy or OS firewall. Then use Reachability Analyzer and flow logs to prove it.</p>
+</details>
+<details class="qa"><summary>How would you connect 50 VPCs in 3 Regions? <span class="lvl">Interview</span></summary>
+<p>One Transit Gateway in each Region, peered with each other. Separate TGW route tables for prod, dev and shared services, so dev cannot reach prod. Central egress and inspection VPC if security wants one place to look. IPAM so ranges never overlap. For a managed global version, name <b>Cloud WAN</b>. With full-mesh peering you would need 1,225 connections.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/network.js"></script>
+<script>NCA.mount()</script>
+<script src="assets/js/calc.js"></script>
+</body>
+</html>

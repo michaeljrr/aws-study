@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Containers: ECS, EKS & Fargate | AWS Guide</title>
+<meta name="description" content="A container is your app packed with everything it needs, so it runs the same everywhere. These services run thousands of them.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="containers">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Containers: ECS, EKS & Fargate</h1>
+<p class="lead">A container is your app packed with everything it needs, so it runs the same everywhere. These services run thousands of them.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>Two separate decisions:</p>
+<ol><li><b>Who manages the containers?</b> <b>ECS</b> (AWS's own, simple) or <b>EKS</b> (Kubernetes).</li><li><b>Where do they run?</b> <b>Fargate</b> (no servers) or <b>EC2</b> (your servers).</li></ol>
+<div class="arch" data-arch="ecs"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>ECS</th><th>EKS</th></tr></thead><tbody><tr><td>What</td><td>AWS's own system</td><td>Managed, standard <b>Kubernetes</b></td></tr><tr><td>Learning</td><td>Easy</td><td>Hard, but knowledge works everywhere</td></tr><tr><td>Control plane</td><td>Free</td><td>About $73 per month for each cluster</td></tr><tr><td>Choose for</td><td>Teams that only use AWS and want less work</td><td>Kubernetes experience, many add-ons, several clouds</td></tr><tr><td>Anywhere</td><td>ECS Anywhere</td><td>EKS Anywhere, Hybrid Nodes</td></tr></tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>Fargate</th><th>EC2</th><th>Managed in between</th></tr></thead><tbody><tr><td>Servers</td><td>None to see</td><td>Yours: patch, scale, fill</td><td><b>ECS Managed Instances</b>, <b>EKS Auto Mode</b>: AWS manages EC2 servers for you</td></tr><tr><td>Price</td><td>Per vCPU and GB of a task</td><td>Per server; cheaper if well filled</td><td>EC2 price + a fee</td></tr><tr><td>GPU, special types, daemon per host</td><td>No</td><td>Yes</td><td>Yes</td></tr><tr><td>Isolation</td><td>Each task has its own small VM</td><td>Tasks share the host</td><td>Tasks share the host</td></tr><tr><td>Discount</td><td>Savings Plans, <b>Fargate Spot</b> (up to 70%)</td><td>All EC2 options, Spot</td><td></td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p>"Least operational overhead" + containers → <b>ECS on Fargate</b>. "Already uses Kubernetes" → <b>EKS</b>. "Full control of the host" or "GPU" → <b>EC2</b>.</p></div>
+<p><b>ECR</b> stores images: private, scans for vulnerabilities, lifecycle rules delete old images, copies to other Regions. <b>ECS Express Mode</b> creates a whole web service (load balancer, HTTPS, scaling) from only an image; it replaces App Runner <span class="old">old</span>.</p>
+<h2>Roles, network, scaling</h2>
+<ul><li><b>Task role</b>: what *your code* may do. <b>Execution role</b>: what *ECS* needs to start it (pull the image, read secrets, write logs). A favourite exam trap.</li><li>On EKS: <b>Pod Identity</b> gives each pod its own role.</li><li><b>awsvpc</b> network mode: each task has its own IP and <b>security group</b>. Always so on Fargate.</li><li><b>Two levels of scaling</b> on EC2: more tasks (service auto scaling, or HPA in Kubernetes), and then more servers (capacity provider, Cluster Autoscaler or <b>Karpenter</b>). Fargate has only the first.</li><li><b>Service Connect</b>, <b>VPC Lattice</b> or Cloud Map let services find each other. App Mesh <span class="old">old</span> was shut down in September 2026.</li><li>Storage: temporary disk, <b>EFS</b> for shared files, EBS for one task.</li></ul>
+<h2>Deployments</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-ecs-rolling">a rolling update with never less than full strength</a></p>
+<div class="anim" id="anim-ecs-rolling" data-anim="ecs-rolling"></div>
+<div class="table-wrap"><table><thead><tr><th>Way</th><th>How</th><th>Go back</th><th>Cost</th></tr></thead><tbody><tr><td><b>Rolling</b></td><td>A few at a time</td><td>Minutes: roll again</td><td>Small</td></tr><tr><td><b>Blue/green</b></td><td>A full second set, then switch</td><td><b>Seconds</b></td><td>Double for a short time</td></tr><tr><td><b>Canary</b></td><td>10% first, then all</td><td>Fast, few users see the problem</td><td>Small</td></tr><tr><td><b>All at once</b></td><td>Everything</td><td>Downtime</td><td>None. Only for dev</td></tr></tbody></table></div>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Task stops with <code>CannotPullContainerError</code></td><td>Private subnet without NAT or endpoints; or the <b>execution</b> role</td><td>Endpoints needed: ECR api, ECR dkr, <b>S3 gateway</b>, CloudWatch Logs</td></tr><tr><td>App gets Access Denied from S3</td><td><b>Task</b> role</td><td>Not the execution role</td></tr><tr><td>Task starts and stops in a loop</td><td>Health check too early, wrong port, or out of memory (exit code 137)</td><td>Read "stopped reason" and the logs</td></tr><tr><td>Fargate image is started slowly</td><td>Smaller image, or lazy loading with SOCI</td><td>The image is not cached</td></tr><tr><td>Pods stay "Pending"</td><td>No free servers or <b>no free IP addresses</b></td><td>EKS gives each pod a VPC IP: big subnets, prefix delegation, or custom networking</td></tr><tr><td>Task loses data after a restart</td><td>EFS, S3 or a database</td><td>The disk of a task is temporary</td></tr><tr><td>Requests fail during a deployment</td><td>Handle <b>SIGTERM</b>, wait for the deregistration delay</td><td>The app must finish open requests</td></tr><tr><td>Keep one agent on each server</td><td>Daemon service</td><td>Not on Fargate</td></tr><tr><td>Migrate a big old app quickly</td><td>Put it in one container first</td><td>Split it later, piece by piece (*strangler fig*)</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>ECS or EKS? <span class="lvl">SAA</span></summary>
+<p>"Do you have a reason for Kubernetes: experience, tools, several clouds? Then EKS. If not, ECS on Fargate: no control plane to upgrade, and simple IAM." Mention that EKS versions must be upgraded about once a year; that is work.</p>
+</details>
+<details class="qa"><summary>Monolith or microservices? <span class="lvl">Interview</span></summary>
+<p>Start with a well-organised monolith. Split when teams block each other, or when one part needs different scaling. Microservices add network errors, tracing, versions and data consistency problems. "Microservices solve an organisation problem, and they create technical problems" is a mature answer.</p>
+</details>
+<details class="qa"><summary>A container service works on your laptop but not on Fargate. What do you check? <span class="lvl">Interview</span></summary>
+<p>CPU architecture first (an ARM image from a Mac on x86 gives <code>exec format error</code>), then the port and <code>0.0.0.0</code> instead of <code>localhost</code>, environment variables and secrets, the roles, the security group, the memory limit, and the logs. <code>ecs exec</code> opens a shell in a running task.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/apps.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

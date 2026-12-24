@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connecting networks (hybrid) | AWS Guide</title>
+<meta name="description" content="Joining your office or data centre to AWS: a tunnel over the internet, a private cable, or both.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="hybrid">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Connecting networks (hybrid)</h1>
+<p class="lead">Joining your office or data centre to AWS: a tunnel over the internet, a private cable, or both.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>Site-to-Site VPN</th><th>Direct Connect (DX)</th></tr></thead><tbody><tr><td>What</td><td>An <b>encrypted tunnel over the internet</b></td><td>A <b>private physical line</b> to AWS</td></tr><tr><td>Ready in</td><td>Minutes to hours</td><td><b>Weeks to months</b></td></tr><tr><td>Speed</td><td>1.25 Gbps per tunnel; up to 5 Gbps with large tunnels <span class="y26">2026</span></td><td>50 Mbps to 400 Gbps</td></tr><tr><td>Delay</td><td>Changes with the internet</td><td>Steady</td></tr><tr><td>Encrypted?</td><td><b>Yes</b> (IPsec)</td><td><b>Not by default</b>: add MACsec or run a VPN over it</td></tr><tr><td>Price</td><td>About $0.05 per hour + normal data transfer</td><td>Port price per hour + cheaper data transfer out</td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p>"Quickly", "this week", "encrypted over the internet" → <b>VPN</b>. "Consistent", "dedicated", "large transfers every day" → <b>Direct Connect</b>. "Cost-effective backup for Direct Connect" → <b>VPN</b>.</p></div>
+<h2>The pieces of a VPN</h2>
+<ul><li><b>Customer gateway</b>: your side (a router or firewall with a public IP).</li><li><b>Virtual private gateway (VGW)</b> for one VPC, or a <b>Transit Gateway</b> for many.</li><li><b>Two tunnels</b> always, ending in different AZs. Configure both.</li><li><b>Static</b> routes or <b>BGP</b> (dynamic). BGP fails over by itself.</li><li>More speed: several tunnels together with <b>ECMP</b>, only on a Transit Gateway (not on a VGW).</li></ul>
+<p><b>Client VPN</b> is something else: it connects <b>people's laptops</b> to a VPC with OpenVPN.</p>
+<h2>The pieces of Direct Connect</h2>
+<div class="arch" data-arch="dx"></div>
+<ul><li><b>Dedicated connection</b> (1, 10, 100, 400 Gbps, your own port) or <b>hosted connection</b> (from a partner, 50 Mbps to 25 Gbps).</li><li><b>Private VIF</b> → your VPC. <b>Public VIF</b> → public AWS addresses such as S3. <b>Transit VIF</b> → Transit Gateway.</li><li><b>Direct Connect gateway</b>: one line reaches VPCs in <b>many Regions</b> and accounts.</li><li><b>SiteLink</b>: two of your offices talk to each other over the AWS network.</li><li><b>LAG</b>: several lines in the same location act as one.</li></ul>
+<p class="small an-link">▶ Step by step: <a href="#anim-hy-failover">the cable is cut and the VPN takes over</a></p>
+<div class="anim" id="anim-hy-failover" data-anim="hy-failover"></div>
+<div class="table-wrap"><table><thead><tr><th>Resilience</th><th>Design</th></tr></thead><tbody><tr><td>Development</td><td>One DX connection</td></tr><tr><td>High</td><td>Two locations, one connection each</td></tr><tr><td>Maximum</td><td>Two locations, two devices in each</td></tr><tr><td>Low cost</td><td>One DX + VPN as backup (slower during the failure)</td></tr></tbody></table></div>
+<h2>Transit Gateway: the hub</h2>
+<div class="arch" data-arch="tgw"></div>
+<ul><li>Regional; connect Regions with <b>TGW peering</b>. Share it between accounts with RAM.</li><li><b>Route tables on the hub</b> separate prod from dev.</li><li>Supports multicast and jumbo frames (8,500 bytes). It costs per attachment and per GB, so for two chatty VPCs peering is cheaper.</li><li><b>Appliance mode</b>: keeps both directions of a connection in the same AZ, needed for a stateful firewall in the middle.</li><li><b>Cloud WAN</b>: AWS runs the whole global network from one policy document.</li><li><b>AWS Interconnect</b> <span class="y26">2026</span>: a managed private link to other clouds (Google Cloud and Oracle are available, Azure is in preview).</li></ul>
+<h2>DNS between AWS and on-premises</h2>
+<p><b>Route 53 Resolver endpoints</b> solve this. Think from the point of view of AWS:</p>
+<ul><li><b>Inbound endpoint</b>: on-premises servers ask for names <b>in AWS</b>.</li><li><b>Outbound endpoint</b> + forwarding rules: servers in AWS ask for names <b>on-premises</b>.</li></ul>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>"Encrypt traffic on Direct Connect"</td><td>VPN over DX (IPsec), or <b>MACsec</b></td><td>MACsec needs a dedicated 10 Gbps or faster port; it protects layer 2</td></tr><tr><td>VPN is slower than 1.25 Gbps needed</td><td>ECMP over a <b>Transit Gateway</b>, large tunnels, or DX</td><td>One VGW does not combine tunnels</td></tr><tr><td>VPN over the internet is unstable for far users</td><td><b>Accelerated VPN</b></td><td>Uses Global Accelerator; needs a Transit Gateway</td></tr><tr><td>On-premises must reach S3 privately</td><td><b>Interface endpoint</b> for S3 over DX/VPN</td><td>The gateway endpoint does not work from outside the VPC</td></tr><tr><td>Office → VPC A → peering → VPC B</td><td>Does not work</td><td>No transitive ("edge to edge") routing through peering; use TGW</td></tr><tr><td>DX ordered, but the project starts Monday</td><td>Start with a VPN</td><td>The line needs weeks</td></tr><tr><td>VPN and DX are both up, which is used?</td><td><b>DX</b> for the same prefix</td><td>AWS prefers Direct Connect. The longest prefix always wins first</td></tr><tr><td>A factory needs AWS in the building</td><td><b>Outposts</b></td><td>A network cannot make distance disappear</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>A company moves 20 TB every night to AWS and complains about changing speeds. What do you suggest? <span class="lvl">SAA</span></summary>
+<p>Direct Connect. 20 TB in 8 hours needs about 5.6 Gbps, so a 10 Gbps line. Add a VPN as a cheap backup, or a second DX location if the nightly job is critical. While waiting for the line, start with a VPN and DataSync.</p>
+</details>
+<details class="qa"><summary>Peering, Transit Gateway, or PrivateLink? <span class="lvl">Interview</span></summary>
+<p>"Ask what must be reachable. The whole network, two VPCs: peering. Many networks: Transit Gateway. Only one service, especially from another company or with overlapping addresses: PrivateLink, since it exposes one port and not a network."</p>
+</details>
+<details class="qa"><summary>How do you make hybrid connectivity highly available? <span class="lvl">Interview</span></summary>
+<p>Remove every single point: two routers, two providers, two DX locations, two VPN tunnels, BGP for automatic failover. Then <b>test it</b> by turning one off. AWS has a failover test for DX. Many "redundant" lines share the same cable under the street.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/network.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

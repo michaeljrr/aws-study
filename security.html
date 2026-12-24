@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encryption & security services | AWS Guide</title>
+<meta name="description" content="Keys, secrets, and the many services that watch, protect and report. Most exam points here come from knowing which service does which job.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="security">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Encryption & security services</h1>
+<p class="lead">Keys, secrets, and the many services that watch, protect and report. Most exam points here come from knowing which service does which job.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<div class="arch" data-arch="defence"></div>
+<p>Security in AWS answers five questions: <b>Who can do what?</b> (<a href="iam.html">IAM</a>) <b>Is the data unreadable to others?</b> (KMS, TLS) <b>Is the network closed?</b> (<a href="vpc.html">VPC</a>, WAF) <b>Would we notice an attack?</b> (CloudTrail, GuardDuty) <b>Can we prove it?</b> (Config, Artifact)</p>
+<h2>Which security service?</h2>
+<div class="table-wrap"><table><thead><tr><th>The question says…</th><th>Service</th></tr></thead><tbody><tr><td>Who called which API, and when?</td><td><b>CloudTrail</b></td></tr><tr><td>Is a resource configured correctly? How did it look last week?</td><td><b>AWS Config</b></td></tr><tr><td><b>Threats</b>: strange logins, crypto mining, malware</td><td><b>GuardDuty</b> (one click, reads logs, also scans S3 and EBS for malware)</td></tr><tr><td><b>Vulnerabilities</b> in EC2, container images, Lambda</td><td><b>Inspector</b></td></tr><tr><td><b>Personal data in S3</b></td><td><b>Macie</b></td></tr><tr><td><b>Why</b> did it happen? Investigate</td><td><b>Detective</b></td></tr><tr><td>All findings in one place, with priorities</td><td><b>Security Hub</b> (checks against standards: *Security Hub CSPM*)</td></tr><tr><td>SQL injection, bad bots, rate limits</td><td><b>WAF</b></td></tr><tr><td>DDoS</td><td><b>Shield</b> (Standard is free)</td></tr><tr><td>Same firewall rules in all accounts</td><td><b>Firewall Manager</b></td></tr><tr><td>Inspect all VPC traffic, block domains</td><td><b>Network Firewall</b></td></tr><tr><td>Block DNS lookups of bad domains</td><td><b>Route 53 Resolver DNS Firewall</b></td></tr><tr><td>AWS's own compliance reports (SOC, ISO, PCI)</td><td><b>Artifact</b></td></tr><tr><td>Keys</td><td><b>KMS</b>, <b>CloudHSM</b></td></tr><tr><td>Passwords that change by themselves</td><td><b>Secrets Manager</b></td></tr><tr><td>TLS certificates</td><td><b>ACM</b></td></tr><tr><td>Central security logs for analysis</td><td><b>Security Lake</b></td></tr><tr><td>Help during an incident</td><td><b>Security Incident Response</b></td></tr><tr><td>Log in to apps without VPN</td><td><b>Verified Access</b></td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p><b>CloudTrail = who did it. Config = what does it look like. CloudWatch = how is it doing.</b> <b>GuardDuty = threats. Inspector = weaknesses. Macie = personal data.</b></p></div>
+<h2>KMS: encryption keys</h2>
+<p class="small an-link">▶ Step by step: <a href="#anim-kms-envelope">how a data key and a KMS key work together</a></p>
+<div class="anim" id="anim-kms-envelope" data-anim="kms-envelope"></div>
+<div class="table-wrap"><table><thead><tr><th>Key type</th><th>Who manages it</th><th>Rotation</th><th>You can</th></tr></thead><tbody><tr><td><b>AWS owned</b></td><td>AWS, invisible</td><td>AWS decides</td><td>Nothing; free</td></tr><tr><td><b>AWS managed</b> (<code>aws/s3</code>)</td><td>AWS, in your account</td><td>Every year</td><td>See its use; not change its policy or share it</td></tr><tr><td><b>Customer managed</b></td><td><b>You</b></td><td>Optional, every year by default (90 days to 7 years)</td><td>Policy, sharing, disabling, deleting. $1 a month</td></tr></tbody></table></div>
+<ul><li>KMS keys are <b>regional</b>. <b>Multi-Region keys</b> have the same key material in several Regions, for global tables or disaster recovery.</li><li>Deleting waits <b>7–30 days</b>, because data without its key is lost for ever. <b>Disable</b> a key first.</li><li>Rotation keeps the old material, so old data stays readable. Nothing is encrypted again.</li><li><b>Key policy</b> is the main door. <b>Grants</b> give temporary access, usually to AWS services.</li><li><b>CloudHSM</b>: your own hardware module, only you have the keys, FIPS 140-3 level 3. Choose it for "we must control the hardware", "Oracle TDE", or a KMS custom key store. If you lose the keys, AWS cannot help.</li></ul>
+<h2>Secrets</h2>
+<div class="table-wrap"><table><thead><tr><th></th><th>Secrets Manager</th><th>Parameter Store</th></tr></thead><tbody><tr><td>Price</td><td>$0.40 per secret per month</td><td>Standard: <b>free</b></td></tr><tr><td><b>Automatic rotation</b></td><td><b>Yes</b>, built in for RDS and others</td><td>No</td></tr><tr><td>Copies to other Regions, sharing with accounts</td><td>Yes</td><td>Sharing only for advanced</td></tr><tr><td>Best for</td><td>Database passwords, API keys</td><td>Settings, simple secrets</td></tr></tbody></table></div>
+<h2>Certificates</h2>
+<p><b>ACM</b> gives free public TLS certificates and renews them <b>if</b> you prove ownership by <b>DNS</b>. Use them on ALB, NLB, CloudFront, API Gateway. Public certificates now live 198 days, and ACM renews them 45 days before the end <span class="y26">2026</span>. <b>Imported</b> certificates are not renewed: set an alarm. <b>AWS Private CA</b> makes certificates for internal use.</p>
+<h2>Logging that you can trust</h2>
+<ul><li><b>Organisation trail</b>: all accounts, all Regions → a bucket in a separate log account, with Object Lock and log file validation.</li><li><b>Management events</b> (create, delete, change) are on by default for 90 days. <b>Data events</b> (read this S3 object, call this function) are off and cost money. <b>Insights</b> finds unusual numbers of calls.</li><li>CloudTrail Lake <span class="old">old</span> is closed to new customers. Use Athena or CloudWatch for searching.</li><li><b>Config rules</b> check ("no public buckets"), and a Systems Manager document can <b>repair</b> automatically.</li></ul>
+<h2>Compliance words for CLF</h2>
+<p><b>Artifact</b> for reports and agreements. <b>Audit Manager</b> <span class="old">old</span> collected evidence (closed to new customers). <b>Customer Compliance Center</b> has stories and guides. <b>Trusted Advisor</b> checks basic security for free. <b>Penetration tests</b> of your own EC2, RDS, Lambda and others are allowed without asking; DDoS tests are not. Report abuse to the <b>AWS Trust & Safety</b> team.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>S3 read works for user A, not B, on the same file</td><td>B has no <code>kms:Decrypt</code></td><td>Two locks, two permissions</td></tr><tr><td>Share an encrypted snapshot or AMI</td><td>Customer managed key, allow the other account in the key policy</td><td>AWS managed keys cannot be shared</td></tr><tr><td>Someone leaves the company with a copied key</td><td>Rotate, deactivate, revoke sessions</td><td>Better: no long-lived keys at all</td></tr><tr><td>EC2 is hacked</td><td><b>Isolate</b> (security group with no rules), snapshot for evidence, remove the role's sessions, build a new one</td><td>Do not switch it off first: memory is evidence</td></tr><tr><td>Encrypt existing unencrypted EBS or RDS</td><td>Snapshot → copy encrypted → restore</td><td>Not possible in place</td></tr><tr><td>Encryption between ALB and server too</td><td>HTTPS target group</td><td>A self-signed certificate is enough there</td></tr><tr><td>KMS throttling with S3</td><td><b>S3 Bucket Keys</b></td><td>Fewer KMS calls</td></tr><tr><td>Block a country</td><td>WAF geo rule or CloudFront restriction</td><td>Not a security group</td></tr><tr><td>"Remediate automatically"</td><td>Config rule + SSM Automation, or EventBridge + Lambda</td><td></td></tr><tr><td>Compliance: keys outside of AWS</td><td>KMS <b>external key store</b> (XKS)</td><td>Slower, and if your system is down, data cannot be read</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>What is the difference between GuardDuty, Inspector and Macie? <span class="lvl">CLF</span></summary>
+<p>GuardDuty watches behaviour: "this server talks to a known bad address". Inspector looks for weak points before an attack: "this package has a known hole". Macie finds sensitive data in S3: "this bucket has passport numbers".</p>
+</details>
+<details class="qa"><summary>How do you store and change a database password? <span class="lvl">SAA</span></summary>
+<p>Secrets Manager with automatic rotation for RDS. The app has a role that may read this one secret and asks for it at start, with a short cache. For RDS and Aurora you can avoid passwords completely with IAM authentication.</p>
+</details>
+<details class="qa"><summary>You get an alarm: an EC2 instance is mining cryptocurrency. What do you do? <span class="lvl">Interview</span></summary>
+<p>(1) <b>Contain</b>: change to an isolation security group, revoke the role's sessions. (2) <b>Keep evidence</b>: memory and disk snapshots, tags. (3) <b>Understand</b>: CloudTrail, flow logs, Detective: how did they get in, what else did the role touch? (4) <b>Remove</b>: replace from a clean image, fix the hole, rotate secrets. (5) <b>Learn</b>: IMDSv2, smaller role, SCP, an automatic response next time. Look at <b>all Regions</b>, since miners like the ones that you never use.</p>
+</details>
+<details class="qa"><summary>How do you secure a new AWS account on the first day? <span class="lvl">Interview</span></summary>
+<p>Root MFA, no root keys, Organizations or Control Tower with SCPs, Identity Center instead of IAM users, CloudTrail in all Regions to a log account, GuardDuty and Security Hub on, Block Public Access, EBS encryption by default, budgets with alarms, default VPCs deleted.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/ops.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

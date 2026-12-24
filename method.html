@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to answer AWS questions | AWS Guide</title>
+<meta name="description" content="You do not need to know 200 services. You need a method, about 40 services, and the reasons for choosing between them.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="method">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>How to answer AWS questions</h1>
+<p class="lead">You do not need to know 200 services. You need a method, about 40 services, and the reasons for choosing between them.</p>
+<div class="meta-row" data-progress></div>
+<h2>Read the question like an architect</h2>
+<p>Exam and interview questions have the same shape: *a situation, a goal, and one word that decides*. Find this word first.</p>
+<div class="table-wrap"><table><thead><tr><th>The question says…</th><th>It wants…</th></tr></thead><tbody><tr><td><b>Least operational overhead</b></td><td>Managed or serverless: Fargate, Lambda, Aurora Serverless, S3</td></tr><tr><td><b>Most cost-effective</b></td><td>The cheapest option that <b>still meets all needs</b>: Spot, lifecycle rules, gateway endpoint</td></tr><tr><td><b>Highly available</b></td><td>Several AZs, automatic failover</td></tr><tr><td><b>Fault tolerant / no interruption</b></td><td>Extra capacity already running</td></tr><tr><td><b>Decouple</b>, "loses requests at peaks"</td><td>SQS</td></tr><tr><td><b>Real time</b></td><td>Kinesis Data Streams. "<b>Near</b> real time" → Data Firehose</td></tr><tr><td><b>Lowest latency worldwide</b></td><td>CloudFront (content), Global Accelerator (TCP/UDP), DynamoDB global tables</td></tr><tr><td><b>Without changing the application</b></td><td>The compatible service: RDS, Amazon MQ, FSx, DocumentDB</td></tr><tr><td><b>Private, not over the internet</b></td><td>VPC endpoint, PrivateLink, Direct Connect</td></tr><tr><td><b>Audit, who did it</b></td><td>CloudTrail</td></tr><tr><td><b>Temporary credentials</b></td><td>IAM role, STS, Cognito</td></tr><tr><td><b>Shared files</b></td><td>EFS (Linux), FSx for Windows</td></tr><tr><td><b>Quickly / immediately</b></td><td>VPN, not Direct Connect; rehost, not refactor</td></tr></tbody></table></div>
+<h3>How to remove wrong answers in the exam</h3>
+<ol><li>Remove answers that <b>do not work at all</b> (a security group that denies, a CNAME at the root domain, reading from a Multi-AZ standby).</li><li>Remove answers with <b>more work</b> than needed: "write a script on EC2 that…" is almost always wrong.</li><li>Two answers are left. Read the last sentence of the question again: cost, speed, or least work?</li><li>Never leave a question empty: wrong answers cost nothing. Mark it and come back.</li></ol>
+<h2>The five steps in a design interview</h2>
+<div class="table-wrap"><table><thead><tr><th>Step</th><th>Time</th><th>Do</th></tr></thead><tbody><tr><td><b>1. Ask</b></td><td>5 min</td><td>Users? Requests per second? Read or write heavy? How much data? Down time allowed (RTO, RPO)? Budget? Team? Existing systems?</td></tr><tr><td><b>2. Calculate</b></td><td>3 min</td><td>"10 million users × 10 requests a day ÷ 100,000 seconds ≈ 1,000 per second; peak × 5"</td></tr><tr><td><b>3. Draw the simple version</b></td><td>10 min</td><td>User → DNS → CDN → load balancer → app → database. Say why for each box</td></tr><tr><td><b>4. Go deep</b></td><td>15 min</td><td>Data model, the most difficult part, what fails, how it scales</td></tr><tr><td><b>5. Judge it</b></td><td>5 min</td><td>Cost, security, monitoring. "With more time I would…"</td></tr></tbody></table></div>
+<p>A useful number: <b>one day has about 100,000 seconds</b> (86,400). So 1 million requests a day is only about 12 per second.</p>
+<h3>The sentence that wins</h3>
+<p>> "I would use <b>X</b> because <b>[need]</b>. The alternative is <b>Y</b>, which would be better if <b>[condition]</b>. The price of X is <b>[disadvantage]</b>."</p>
+<p>For example: "I would use DynamoDB, because we read only by user ID and expect uneven growth. PostgreSQL would be better if the business wants ad-hoc reports. The price is that every new query needs planning, perhaps a new index." There is no perfect answer. Interviewers want to hear that you <b>see the trade-off</b>.</p>
+<h2>Ask these questions about every box you draw</h2>
+<ul><li>What happens when it <b>fails</b>? When a whole <b>AZ</b> fails?</li><li>What happens with <b>10 times</b> the load? Which part breaks first?</li><li>Who can <b>access</b> it? Is the data encrypted?</li><li>How do I <b>notice</b> a problem? How do I go <b>back</b> after a bad deployment?</li><li>What does it <b>cost</b> when nobody uses it?</li><li>What happens if the same request comes <b>twice</b>?</li></ul>
+<h2>Mistakes that interviewers see every day</h2>
+<ul><li>Starting with a service ("I would use Kubernetes") before asking a question.</li><li>Naming services without a reason.</li><li>Multi-Region and microservices for a site with 100 users.</li><li>Forgetting security, monitoring and cost.</li><li>Inventing an answer. Better: "I do not know this limit. I would check it in Service Quotas, and test it."</li></ul>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+</body>
+</html>

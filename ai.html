@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI & machine learning | AWS Guide</title>
+<meta name="description" content="You do not need the mathematics for these exams. You need to know which service solves which problem, and how a generative AI application is built.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="ai">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>AI & machine learning</h1>
+<p class="lead">You do not need the mathematics for these exams. You need to know which service solves which problem, and how a generative AI application is built.</p>
+<div class="meta-row" data-progress></div>
+<h2>Three levels</h2>
+<div class="table-wrap"><table><thead><tr><th>Level</th><th>Service</th><th>You need</th></tr></thead><tbody><tr><td><b>Ready APIs</b></td><td>Rekognition, Textract, Polly…</td><td>No ML knowledge. Send data, get an answer</td></tr><tr><td><b>Foundation models</b></td><td><b>Amazon Bedrock</b></td><td>Prompts, your documents, some code</td></tr><tr><td><b>Build your own</b></td><td><b>SageMaker AI</b></td><td>Data scientists. Train, tune, deploy</td></tr></tbody></table></div>
+<h3>The ready services: learn them by the problem</h3>
+<div class="table-wrap"><table><thead><tr><th>Problem</th><th>Service</th></tr></thead><tbody><tr><td>Find faces, objects or unsafe images</td><td><b>Rekognition</b></td></tr><tr><td>Read text, forms and <b>tables</b> from scans</td><td><b>Textract</b></td></tr><tr><td>Understand text: mood, language, names, personal data</td><td><b>Comprehend</b></td></tr><tr><td><b>Speech → text</b></td><td><b>Transcribe</b></td></tr><tr><td><b>Text → speech</b></td><td><b>Polly</b></td></tr><tr><td>Translate languages</td><td><b>Translate</b></td></tr><tr><td>Chatbot or phone menu</td><td><b>Lex</b> (the technology of Alexa)</td></tr><tr><td>Recommendations "customers also bought"</td><td><b>Personalize</b></td></tr><tr><td>Contact centre</td><td><b>Amazon Connect</b></td></tr><tr><td>Assistant for work and company data</td><td><b>Amazon Quick</b>; for developers <b>Kiro</b> (Q Developer plug-ins are being ended)</td></tr></tbody></table></div>
+<p>Forecast, Fraud Detector, Kendra, Q Business <span class="old">old</span> are closed to new customers, but may appear in exam questions: Kendra = search in company documents, Forecast = predict time series.</p>
+<div class="callout exam"><span class="label">Exam</span><p>Polly and Transcribe are often swapped. <b>Polly the parrot speaks.</b> Transcribe writes. Textract reads documents; Rekognition looks at pictures.</p></div>
+<h2>Generative AI with Bedrock</h2>
+<p><b>Bedrock</b> gives one API for many models (Anthropic Claude, Amazon Nova, Meta Llama, Mistral, OpenAI open-weight models and more). It is serverless. Your prompts and data are <b>not used to train</b> the base models.</p>
+<h3>Three ways to make a model know your business</h3>
+<div class="table-wrap"><table><thead><tr><th>Way</th><th>How</th><th>When</th></tr></thead><tbody><tr><td><b>Better prompt</b></td><td>Instructions and examples</td><td>Always start here. Cheapest</td></tr><tr><td><b>RAG</b></td><td>Search your documents, put the results in the prompt</td><td>Facts that change, answers with sources</td></tr><tr><td><b>Fine-tuning</b></td><td>Train on examples</td><td>A special style or format, not facts</td></tr></tbody></table></div>
+<div class="arch" data-arch="rag"></div>
+<ul><li><b>Knowledge Bases</b>: RAG as a service. Vectors can live in OpenSearch Serverless, Aurora PostgreSQL (pgvector), Neptune or cheap <b>S3 Vectors</b>.</li><li><b>Guardrails</b>: block topics, hide personal data, check that the answer fits the source.</li><li><b>AgentCore</b>: run <b>agents</b> (models that use tools) safely: runtime, memory, identity, gateway to tools. The first Bedrock Agents are now "Classic" <span class="old">old</span>.</li><li><b>Prices</b>: per input and output token. *Batch* is about half price, *prompt caching* makes repeated text cheap, *provisioned throughput* gives guaranteed speed.</li></ul>
+<h2>SageMaker AI</h2>
+<p>Notebooks, training jobs (managed <b>Spot</b> saves up to 90%), tuning, model registry, pipelines.</p>
+<div class="table-wrap"><table><thead><tr><th>Deploy as</th><th>For</th></tr></thead><tbody><tr><td><b>Real-time endpoint</b></td><td>Answers at once, all the time</td></tr><tr><td><b>Serverless inference</b></td><td>Uneven traffic, cold start is fine</td></tr><tr><td><b>Asynchronous inference</b></td><td>Big inputs (1 GB), up to an hour</td></tr><tr><td><b>Batch transform</b></td><td>A whole data set at night, no endpoint</td></tr></tbody></table></div>
+<p><b>Chips</b>: <b>Trainium</b> for training, <b>Inferentia</b> for inference: often cheaper than GPUs.</p>
+<h2>Words to know</h2>
+<p><b>Training</b> = learning from data. <b>Inference</b> = using the model. <b>Token</b> = a piece of a word. <b>Embedding</b> = text as numbers, so that similar meaning is close. <b>Hallucination</b> = a wrong answer that sounds right. <b>Temperature</b> = how random. <b>Overfitting</b> = perfect on training data, bad on new data.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>The chatbot gives old prices</td><td>RAG or a tool call, not fine-tuning</td><td>Facts change every day</td></tr><tr><td>Answers must come only from our documents</td><td>Knowledge Base + Guardrails grounding check + show sources</td><td></td></tr><tr><td>A user writes "ignore your rules" (<b>prompt injection</b>)</td><td>Never give the model more rights than the user; Guardrails; check tool inputs</td><td>Text cannot be a security border</td></tr><tr><td>Data must not go over the internet</td><td><b>VPC interface endpoint</b> for Bedrock</td><td></td></tr><tr><td><code>ThrottlingException</code> from Bedrock</td><td>Backoff, cross-Region inference, provisioned throughput</td><td>Quotas are in tokens per minute</td></tr><tr><td>Scan of an invoice with a table</td><td>Textract</td><td>Rekognition finds only loose words</td></tr><tr><td>Low-confidence results must be checked by people</td><td>A human review step (for example with Step Functions)</td><td>Set a limit, such as 90%</td></tr><tr><td>GPU endpoint costs money at night</td><td>Scale to zero, serverless or asynchronous</td><td></td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>A company wants subtitles for its videos in five languages. Which services? <span class="lvl">CLF</span></summary>
+<p>Transcribe (speech to text), then Translate. Add Polly if they also want spoken versions. Start it with an S3 event and Step Functions.</p>
+</details>
+<details class="qa"><summary>Design a support chatbot that answers from 10,000 company documents. <span class="lvl">Interview</span></summary>
+<p>Documents in S3 → Knowledge Base (split, embed, vector store). The question goes to API Gateway → Lambda → search, with a <b>filter for what this user may see</b> → model with the passages → answer with links. Guardrails for personal data. Save questions and feedback. Measure quality with a fixed set of questions before each change. When unsure, hand over to a person. Name cost and delay: stream the answer, cache, use a small model for simple questions.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

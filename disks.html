@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EBS, EFS, FSx & hybrid storage | AWS Guide</title>
+<meta name="description" content="Disks for one server, shared folders for many, and bridges between your office and AWS storage.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="disks">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>EBS, EFS, FSx & hybrid storage</h1>
+<p class="lead">Disks for one server, shared folders for many, and bridges between your office and AWS storage.</p>
+<div class="meta-row" data-progress></div>
+<h2>Block, file or object?</h2>
+<div class="arch" data-arch="storage3"></div>
+<div class="table-wrap"><table><thead><tr><th></th><th>EBS</th><th>EFS</th><th>FSx</th><th>S3</th><th>Instance store</th></tr></thead><tbody><tr><td>Shape</td><td>Disk</td><td>Shared Linux folder (NFS)</td><td>Shared folder with special features</td><td>Objects over HTTP</td><td>Disk inside the host</td></tr><tr><td>Used by</td><td>One instance (usually)</td><td>Thousands, Linux, also Lambda and containers</td><td>Windows, HPC, NetApp, ZFS users</td><td>Anything</td><td>One instance</td></tr><tr><td>Lives in</td><td><b>One AZ</b> (or two with Multi-AZ volumes <span class="y26">2026</span>)</td><td><b>Many AZs</b></td><td>One or many AZs</td><td>≥3 AZs</td><td>The physical server</td></tr><tr><td>Size</td><td>You choose it</td><td><b>Grows by itself</b></td><td>You choose it (mostly)</td><td>Unlimited</td><td>Fixed by the type</td></tr><tr><td>Data after a stop</td><td>kept</td><td>kept</td><td>kept</td><td>kept</td><td><b>gone</b></td></tr><tr><td>Price per GB</td><td>Middle</td><td>High (IA and Archive are cheap)</td><td>Different</td><td>Low</td><td>Included</td></tr></tbody></table></div>
+<h2>EBS: the disk</h2>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Kind</th><th>Max. per volume</th><th>Use for</th></tr></thead><tbody><tr><td><b>gp3</b></td><td>SSD</td><td>64 TiB, 80,000 IOPS, 2,000 MiB/s</td><td><b>The default.</b> Speed is bought separately from size</td></tr><tr><td>gp2 <span class="old">old</span></td><td>SSD</td><td>16,000 IOPS</td><td>IOPS grow with size (3 per GB). Change to gp3: about 20% cheaper</td></tr><tr><td><b>io2 Block Express</b></td><td>SSD</td><td>256,000 IOPS, 4,000 MiB/s, 99.999% durable</td><td>Large, critical databases</td></tr><tr><td><b>st1</b></td><td>HDD</td><td>500 MiB/s</td><td>Big <b>sequential</b> reads: logs, Kafka, data warehouse</td></tr><tr><td><b>sc1</b></td><td>HDD</td><td>250 MiB/s</td><td>Cheapest, rarely used</td></tr><tr><td><b>gp3a, io2a</b> (Adaptive) <span class="y26">2026</span></td><td>SSD</td><td>–</td><td>You pay for the space <b>used</b>, not the size you set</td></tr></tbody></table></div>
+<div class="callout exam"><span class="label">Exam</span><p>HDD volumes (st1, sc1) can <b>not</b> be a boot disk. "High IOPS, critical database" → io2. "Throughput, sequential, cheap" → st1. "More than 256,000 IOPS, data can be lost" → instance store.</p></div>
+<ul><li><b>Change while running</b>: size (only up), type and speed. Then grow the file system in the OS.</li><li><b>Multi-Attach</b>: one io2/io1 volume on up to 16 instances in the same AZ. Needs a cluster-aware file system. Rare.</li><li><b>Encryption</b>: turn on "encrypt by default" for the Region. To encrypt an old volume: snapshot → copy with encryption → new volume.</li><li><b>Multi-AZ volumes</b> <span class="y26">2026</span>: a gp3 or io2 volume is copied synchronously to a second AZ and can fail over there in seconds without data loss. You choose this when you create the volume.</li></ul>
+<h3>Snapshots</h3>
+<p class="small an-link">▶ Step by step: <a href="#anim-ebs-snap">three snapshots that together store only the changes</a></p>
+<div class="anim" id="anim-ebs-snap" data-anim="ebs-snap"></div>
+<ul><li>Stored in S3, regional, copied to other Regions or accounts. <b>Data Lifecycle Manager</b> or <b>AWS Backup</b> makes them on a schedule.</li><li>A new volume from a snapshot is <b>slow at first</b>, because blocks are loaded when you touch them. <b>Fast Snapshot Restore</b> or a volume <b>clone</b> solves this.</li><li><b>Archive tier</b>: 75% cheaper, 24–72 hours to restore. <b>Recycle Bin</b>: undo a deleted snapshot.</li></ul>
+<h2>EFS: a shared folder</h2>
+<p>For Linux. Mount targets in each AZ, access by security group and IAM. It grows and shrinks by itself.</p>
+<ul><li><b>Storage classes</b>: Standard, <b>IA</b> and <b>Archive</b>, moved by lifecycle rules. <b>One Zone</b> is cheaper.</li><li><b>Throughput</b>: *Elastic* (default, for uneven loads), *Provisioned*, or *Bursting* (depends on the size).</li><li><b>Access points</b>: give each app its own start folder and user.</li><li><b>Replication</b> to another Region.</li></ul>
+<h2>FSx: four special file systems</h2>
+<div class="table-wrap"><table><thead><tr><th>FSx for…</th><th>Protocol</th><th>Say it when the question mentions</th></tr></thead><tbody><tr><td><b>Windows File Server</b></td><td>SMB</td><td>Windows, Active Directory, DFS, "shared drive"</td></tr><tr><td><b>Lustre</b></td><td>Lustre</td><td><b>HPC, machine learning</b>, hundreds of GB/s, reads S3 as files</td></tr><tr><td><b>NetApp ONTAP</b></td><td>NFS <b>and</b> SMB, iSCSI</td><td>Existing NetApp, both Linux and Windows, snapshots, tiering</td></tr><tr><td><b>OpenZFS</b></td><td>NFS</td><td>Existing ZFS, fast clones, low latency</td></tr></tbody></table></div>
+<h2>Storage Gateway: AWS storage in your office</h2>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Looks like</th><th>Stores in</th><th>For</th></tr></thead><tbody><tr><td><b>S3 File Gateway</b></td><td>NFS or SMB share</td><td>S3 objects</td><td>Files on-premises, copy in S3, with a local cache</td></tr><tr><td><b>Volume Gateway</b></td><td>iSCSI disk</td><td>EBS snapshots in S3</td><td>*Cached*: main copy in AWS. *Stored*: main copy local</td></tr><tr><td><b>Tape Gateway</b></td><td>Tape library</td><td>S3 Glacier</td><td><b>Backup software that expects tapes</b></td></tr></tbody></table></div>
+<p>FSx File Gateway <span class="old">old</span> is closed to new customers. To <b>move</b> data instead of using it from both sides, choose <a href="migration.html">DataSync</a>.</p>
+<h2>AWS Backup</h2>
+<p>One place for backup plans of EC2, EBS, RDS, Aurora, DynamoDB, EFS, FSx, S3 and more. Copies to another Region and <b>another account</b>. <b>Vault Lock</b> makes backups impossible to delete. <b>Restore testing</b> proves that they work.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>Attach a volume to a server in another AZ</td><td>Snapshot → new volume there</td><td>A normal volume is locked to its AZ</td></tr><tr><td>Volume is gp3 but slow</td><td>The <b>instance type</b> has its own EBS limit</td><td>Both limits count, the lower one wins</td></tr><tr><td>Disk disappeared with the instance</td><td><code>DeleteOnTermination</code> is on for the root volume</td><td>Turn it off, or snapshot</td></tr><tr><td>Many Linux servers need the same files</td><td><b>EFS</b></td><td>Not Multi-Attach</td></tr><tr><td>Many Windows servers need the same files</td><td><b>FSx for Windows</b></td><td>EFS does not support Windows</td></tr><tr><td>Training data in S3, GPUs wait for files</td><td><b>FSx for Lustre</b> linked to the bucket, or S3 Express One Zone</td><td></td></tr><tr><td>Make a volume smaller</td><td>Not possible: new volume, copy the data</td><td>Only growing works (or use an Adaptive volume)</td></tr><tr><td>Share an encrypted snapshot</td><td>Use a customer managed key and share the key too</td><td>The default key cannot be shared</td></tr><tr><td>Files on EFS cost too much</td><td>Lifecycle to IA and Archive</td><td>Up to 95% cheaper for cold files</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>WordPress runs on several servers, and uploaded images appear only on some of them. <span class="lvl">SAA</span></summary>
+<p>Each server saves uploads on its own EBS disk. Put uploads on <b>EFS</b>, which all servers mount, or better in <b>S3</b> with CloudFront by using a plug-in. Then the servers are stateless and can scale.</p>
+</details>
+<details class="qa"><summary>EBS or instance store for a database? <span class="lvl">Interview</span></summary>
+<p>EBS by default: it survives a stop, has snapshots, and can move to another server. Instance store is faster and has no network in between, so it fits systems that copy data themselves (Cassandra, a cache, Kafka). You must be able to lose any node.</p>
+</details>
+<details class="qa"><summary>How do you know that your backups work? <span class="lvl">Interview</span></summary>
+<p>Only a <b>restore</b> proves it. Do it automatically every month (AWS Backup restore testing), check the data, measure the time and compare it with the RTO. Keep one copy in another account that production admins cannot delete.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/compute.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

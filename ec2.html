@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EC2 | AWS Guide</title>
+<meta name="description" content="Virtual servers. The oldest compute service, still the most flexible, and the one with the most ways to pay.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="ec2">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>EC2</h1>
+<p class="lead">Virtual servers. The oldest compute service, still the most flexible, and the one with the most ways to pay.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>You choose five things: an <b>AMI</b> (the disk image), an <b>instance type</b> (CPU and memory), a <b>subnet</b>, a <b>security group</b>, and a <b>role</b>. A minute later you have a server. You look after everything inside it.</p>
+<h2>Reading an instance name</h2>
+<p><code>m7g.2xlarge</code> = family <b>m</b>, generation <b>7</b>, processor <b>g</b> (Graviton), size <b>2xlarge</b>.</p>
+<div class="table-wrap"><table><thead><tr><th>Family</th><th>Good at</th><th>Remember</th><th>Use</th></tr></thead><tbody><tr><td><b>T</b></td><td>Small, uneven load</td><td><b>T</b>iny, turbo</td><td>Dev, small sites. Uses <b>CPU credits</b></td></tr><tr><td><b>M</b></td><td>Balanced</td><td><b>M</b>ain</td><td>App servers</td></tr><tr><td><b>C</b></td><td>CPU</td><td><b>C</b>ompute</td><td>Batch, video, game servers, web at scale</td></tr><tr><td><b>R</b>, <b>X</b></td><td>Memory</td><td><b>R</b>AM, e<b>X</b>tra</td><td>In-memory databases, big caches</td></tr><tr><td><b>I</b>, <b>D</b></td><td>Local disk</td><td><b>I</b>OPS, <b>D</b>ense</td><td>NoSQL, data warehouses</td></tr><tr><td><b>P</b>, <b>G</b>, <b>Trn</b>, <b>Inf</b></td><td>GPUs and AI chips</td><td><b>P</b>arallel, <b>G</b>raphics</td><td>Training, inference, rendering</td></tr><tr><td><b>Hpc</b></td><td>Fast networks between servers</td><td></td><td>Simulation, weather</td></tr></tbody></table></div>
+<p>Letters after the number: <b>g</b> = Graviton (ARM, usually the best price for the work), <b>a</b> = AMD, <b>i</b> = Intel, <b>d</b> = local NVMe disk, <b>n</b> = more network, <b>e</b> = more memory or storage. <b>Flex</b> types are cheaper if you do not need full CPU all the time.</p>
+<div class="callout warn"><span class="label">Trap</span><p><b>T instances run out of credits.</b> The server is fast in tests and slow in production. Watch <code>CPUCreditBalance</code>. In *unlimited* mode (the default for T3 and T4g) it stays fast, but you pay extra. For steady load choose M.</p></div>
+<h2>Ways to pay</h2>
+<div class="table-wrap"><table><thead><tr><th>Option</th><th>Discount</th><th>Commitment</th><th>Use when</th></tr></thead><tbody><tr><td><b>On-Demand</b></td><td>0</td><td>None</td><td>Short, unpredictable, cannot be interrupted</td></tr><tr><td><b>Compute Savings Plan</b></td><td>Up to 66%</td><td>$/hour for 1 or 3 years</td><td>Default for steady load. Any family, Region, also <b>Fargate and Lambda</b></td></tr><tr><td><b>EC2 Instance Savings Plan</b></td><td>Up to 72%</td><td>The same, but one family in one Region</td><td>You are sure about the family</td></tr><tr><td><b>Reserved Instances</b></td><td>Up to 72%</td><td>1 or 3 years</td><td>Older way. Standard ones can be sold in a marketplace; Convertible ones can be exchanged</td></tr><tr><td><b>Spot</b></td><td>Up to <b>90%</b></td><td>None; AWS can take it back after a <b>2-minute</b> warning</td><td>Batch, CI, stateless workers, big data</td></tr><tr><td><b>Dedicated Host</b></td><td>–</td><td>On-Demand or reserved</td><td><b>Licences per socket or core</b>; you see the physical server</td></tr><tr><td><b>Dedicated Instance</b></td><td>–</td><td></td><td>Hardware not shared with other customers, no control over the host</td></tr><tr><td><b>Capacity Reservation</b></td><td>0</td><td>None</td><td><b>Guaranteed capacity</b> in one AZ. You pay even if unused. Combine with a Savings Plan</td></tr><tr><td><b>Capacity Blocks</b></td><td></td><td>Fixed dates</td><td>GPUs for a training run</td></tr></tbody></table></div>
+<p class="small an-link">▶ Step by step: <a href="#anim-ec2-spot">a Spot server is taken back while it works</a></p>
+<div class="anim" id="anim-ec2-spot" data-anim="ec2-spot"></div>
+<div class="callout exam"><span class="label">Exam</span><p>Discount and capacity are different things. <b>Savings Plans give no capacity.</b> An On-Demand Capacity Reservation gives capacity but no discount. "Bring your own licence, per socket" → <b>Dedicated Host</b>.</p></div>
+<h2>Starting and configuring</h2>
+<ul><li><b>User data</b>: a script that runs <b>once</b>, at first boot, as root (max. 16 KB).</li><li><b>Golden AMI</b>: an image with everything installed. It boots faster than long user data. <b>EC2 Image Builder</b> makes and tests them on a schedule. AMIs are regional; copy them to other Regions.</li><li><b>Launch template</b>: versioned settings for launching. It replaced *launch configurations* <span class="old">old</span>.</li><li><b>Metadata</b> at <code>169.254.169.254</code>: the server can ask about itself and get its role's keys. Require <b>IMDSv2</b> (token needed).</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Action</th><th>RAM</th><th>Root EBS</th><th>Instance store</th><th>Public IP</th><th>You pay for</th></tr></thead><tbody><tr><td>Reboot</td><td>lost</td><td>kept</td><td>kept</td><td>kept</td><td>everything</td></tr><tr><td><b>Stop</b></td><td>lost</td><td>kept</td><td><b>lost</b></td><td><b>changes</b> (Elastic IP stays)</td><td>EBS only</td></tr><tr><td><b>Hibernate</b></td><td><b>saved to EBS</b></td><td>kept</td><td>lost</td><td>changes</td><td>EBS only</td></tr><tr><td><b>Terminate</b></td><td>lost</td><td><b>deleted</b> by default</td><td>lost</td><td>released</td><td>nothing</td></tr></tbody></table></div>
+<h2>Placement groups</h2>
+<div class="table-wrap"><table><thead><tr><th>Type</th><th>Layout</th><th>For</th><th>Risk</th></tr></thead><tbody><tr><td><b>Cluster</b></td><td>Close together in one AZ</td><td>HPC, lowest latency, 10+ Gbps per flow</td><td>One failure hits all</td></tr><tr><td><b>Spread</b></td><td>Each on different hardware, max. <b>7 per AZ</b></td><td>A few critical servers</td><td>Small number only</td></tr><tr><td><b>Partition</b></td><td>Groups on separate racks, up to 7 partitions per AZ</td><td>Kafka, Cassandra, Hadoop</td><td>You must place the copies wisely</td></tr></tbody></table></div>
+<p><b>Network</b>: ENI = the normal virtual card (can move to another server in the same AZ). ENA = enhanced networking. <b>EFA</b> = for HPC and machine learning, goes around the operating system.</p>
+<h2>Other ways to run servers</h2>
+<ul><li><b>Lightsail</b>: small servers with a fixed monthly price. For simple sites and beginners.</li><li><b>Elastic Beanstalk</b>: give it your code; it creates EC2, ALB and Auto Scaling. You can still see and change them. The service itself is free.</li><li><b>AWS Batch</b>: queues for thousands of batch jobs on EC2, Spot or Fargate.</li><li><b>App Runner</b> <span class="old">old</span>: closed to new customers. Use <b>ECS Express Mode</b> instead.</li></ul>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td><code>InsufficientInstanceCapacity</code></td><td>Another AZ or type; capacity reservation for the future</td><td>AWS has no free hardware of that type there. It is not your quota</td></tr><tr><td><code>InstanceLimitExceeded</code></td><td>Ask for a higher <b>vCPU</b> quota</td><td>This one *is* your quota</td></tr><tr><td>System status check failed</td><td><b>Stop and start</b> (moves to new hardware), or automatic recovery</td><td>A reboot stays on the same host</td></tr><tr><td>Instance status check failed</td><td>Fix the OS: full disk, bad config, no memory</td><td>The problem is inside</td></tr><tr><td>Lost the SSH key</td><td>Session Manager, or attach the root disk to another server</td><td>AWS does not keep the private key</td></tr><tr><td>Public IP changed after a stop</td><td>Elastic IP, or better a load balancer with DNS</td><td>A normal public IP is given back</td></tr><tr><td>Data on instance store must survive</td><td>Not possible after stop or failure</td><td>Copy it to EBS or S3</td></tr><tr><td>Fast boot, app needs 10 minutes to start</td><td>Hibernate, golden AMI, or a <b>warm pool</b></td><td>User data would run everything again</td></tr><tr><td>Memory usage is not in CloudWatch</td><td>Install the <b>CloudWatch agent</b></td><td>AWS cannot see inside the OS. Same for disk space</td></tr><tr><td>Same servers 24/7 for years, plus evening peaks</td><td>Savings Plan for the base, On-Demand or Spot for the peak</td><td>Do not commit to the peak</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>How do you choose between EC2, containers and Lambda? <span class="lvl">SAA</span></summary>
+<p>"I start from the operational load and the shape of the work. Short, event-driven work with quiet times: Lambda. A long-running service in a container: ECS on Fargate. Special hardware, a licence, OS access, or very steady high load: EC2. I choose the most managed option that meets the needs." See the <a href="chooser.html">chooser</a>.</p>
+</details>
+<details class="qa"><summary>How would you cut an EC2 bill of $100,000 a month? <span class="lvl">Interview</span></summary>
+<p>Order matters. (1) <b>Turn off</b> what nobody uses: old test servers, nights and weekends. (2) <b>Right-size</b> with Compute Optimizer. (3) Move to <b>Graviton</b> and new generations. (4) <b>Spot</b> for stateless and batch. (5) Only then buy <b>Savings Plans</b> for what is left, or you commit to the waste. Give each step an owner and tags.</p>
+</details>
+<details class="qa"><summary>An EC2 web server is slow. What do you check? <span class="lvl">Interview</span></summary>
+<p>CPU, then CPU credits; memory (agent) and swapping; EBS IOPS, throughput, queue length and gp2 burst credits; network limits of the instance type; then the app: slow database queries and connection pools. Compare with when it was good: what was deployed?</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/compute.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>

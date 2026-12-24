@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud basics & global infrastructure | AWS Guide</title>
+<meta name="description" content="Renting computers by the second instead of buying them. This page explains where those computers are, who looks after what, and the words that every other page uses.">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>try{var t=JSON.parse(localStorage.getItem("aws.theme"));if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head>
+<body data-page="cloud">
+<main><div class="page-grid"><nav class="toc"></nav><article class="content">
+<h1>Cloud basics & global infrastructure</h1>
+<p class="lead">Renting computers by the second instead of buying them. This page explains where those computers are, who looks after what, and the words that every other page uses.</p>
+<div class="meta-row" data-progress></div>
+<h2>The idea in one minute</h2>
+<p>Before the cloud, a company guessed how many servers it would need, bought them, waited weeks, and paid even when they were idle. With AWS you ask an API for a server, get it in under a minute, and stop paying when you delete it. That is the change: <b>a big one-off cost becomes a small running cost</b>, and a slow guess becomes a quick adjustment.</p>
+<p>AWS lists <b>six advantages</b>, and the Cloud Practitioner exam asks for them by name:</p>
+<ul><li><b>Trade fixed expense for variable expense</b>: pay for what you use.</li><li><b>Massive economies of scale</b>: AWS buys so much hardware that unit prices fall.</li><li><b>Stop guessing capacity</b>: scale up and down with real demand.</li><li><b>Increase speed and agility</b>: new resources in minutes, so experiments are cheap.</li><li><b>Stop spending money running data centres</b>: spend the time on your product.</li><li><b>Go global in minutes</b>: deploy close to users in another country with the same template.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Word</th><th>Plain meaning</th><th>Example</th></tr></thead><tbody><tr><td>Scalability</td><td>It can grow when load grows</td><td>Adding servers</td></tr><tr><td>Elasticity</td><td>It grows <b>and shrinks</b> automatically with load</td><td>An Auto Scaling group at night</td></tr><tr><td>High availability</td><td>It keeps working after a failure, perhaps with a short interruption</td><td>RDS Multi-AZ</td></tr><tr><td>Fault tolerance</td><td>It keeps working with <b>no visible interruption</b></td><td>S3 losing a whole data centre</td></tr><tr><td>Durability</td><td>Your data is not lost</td><td>S3: 99.999999999% (11 nines)</td></tr><tr><td>Agility</td><td>You can try and change things quickly</td><td>A test environment for one afternoon</td></tr><tr><td>Vertical scaling</td><td>A bigger machine</td><td>t3.large → m7i.4xlarge (needs a restart)</td></tr><tr><td>Horizontal scaling</td><td>More machines</td><td>2 → 20 servers (no limit in practice)</td></tr></tbody></table></div>
+<h2>Regions, Availability Zones and edge locations</h2>
+<div class="arch" data-arch="region"></div>
+<p>AWS has <b>40 Regions and 127 Availability Zones</b> (December 2026). Three levels matter:</p>
+<ul><li><b>Region</b>: a geographic area, such as Singapore. Regions are isolated from each other. <b>Nothing leaves a Region unless you copy it.</b></li><li><b>Availability Zone (AZ)</b>: one or more data centres with separate power, cooling and network. Zones in a Region are kilometres apart and joined by fast private links. Designing for "Multi-AZ" protects you from a data-centre failure.</li><li><b>Edge location</b>: hundreds of small sites in cities. CloudFront, Route 53, WAF, Shield and Global Accelerator run there.</li></ul>
+<p class="small an-link">▶ Step by step: <a href="#anim-az-outage">what happens to your app when one zone fails</a></p>
+<div class="anim" id="anim-az-outage" data-anim="az-outage"></div>
+<h3>Other places AWS can run</h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>Use</th><th>Why</th></tr></thead><tbody><tr><td>A few milliseconds to users in one big city, no Region there</td><td><b>Local Zones</b></td><td>A small extension of a Region placed in the city</td></tr><tr><td>Single-digit milliseconds to phones on 5G</td><td><b>Wavelength Zones</b></td><td>AWS servers inside the mobile operator's network</td></tr><tr><td>AWS services in your own building, for latency or data residency</td><td><b>Outposts</b></td><td>AWS installs and maintains a rack or server in your site</td></tr><tr><td>A private, dedicated piece of AWS infrastructure in your data centre, run by AWS</td><td><b>AWS AI Factories</b> and dedicated options</td><td>For very large or regulated organisations</td></tr><tr><td>Strict EU sovereignty</td><td><b>AWS European Sovereign Cloud</b></td><td>A separate cloud, operated in the EU</td></tr></tbody></table></div>
+<h3>How to choose a Region</h3>
+<p>Four reasons, in the order to check them:</p>
+<ol><li><b>Compliance</b>: does the law say that data must stay in a country?</li><li><b>Latency</b>: how near is it to the users?</li><li><b>Service availability</b>: new services start in a few Regions.</li><li><b>Price</b>: Regions have different prices. US East (N. Virginia) and US West (Oregon) are among the cheapest.</li></ol>
+<h3>Global, regional or zonal?</h3>
+<p>This small table solves many questions about failures.</p>
+<div class="table-wrap"><table><thead><tr><th>Scope</th><th>Services</th><th>If one AZ fails</th></tr></thead><tbody><tr><td><b>Zonal</b></td><td>EC2 instances, EBS volumes (normal ones), subnets, zonal NAT gateways, RDS instances, Redshift nodes, EFS One Zone, S3 One Zone-IA and Express One Zone</td><td>They fail with it. <b>You</b> must run a second one elsewhere</td></tr><tr><td><b>Regional</b></td><td>S3, DynamoDB, SQS, SNS, Lambda, API Gateway, EFS (Regional), load balancers, Aurora storage, regional NAT gateways, VPCs</td><td>AWS handles it</td></tr><tr><td><b>Global</b></td><td>IAM, Route 53, CloudFront, WAF (for CloudFront), Organizations, Global Accelerator</td><td>Not affected</td></tr></tbody></table></div>
+<div class="callout warn"><span class="label">Trap</span><p>S3 bucket names look global, but a bucket and its data live in <b>one Region</b>. IAM is global, but KMS keys, ACM certificates and most other things are regional. CloudFront is global but needs its certificate in <b>us-east-1</b>.</p></div>
+<h2>Shared responsibility</h2>
+<p>AWS is responsible for security <b>of</b> the cloud. You are responsible for security <b>in</b> the cloud. How much is yours depends on the service.</p>
+<div class="table-wrap"><table><thead><tr><th>Task</th><th>EC2</th><th>RDS</th><th>Lambda / S3 / DynamoDB</th></tr></thead><tbody><tr><td>Buildings, hardware, hypervisor</td><td>AWS</td><td>AWS</td><td>AWS</td></tr><tr><td>Operating system patches</td><td><b>You</b></td><td>AWS</td><td>AWS</td></tr><tr><td>Database or runtime patches</td><td><b>You</b></td><td>AWS (you choose the window)</td><td>AWS (you must move off old runtimes)</td></tr><tr><td>Firewall rules (security groups)</td><td><b>You</b></td><td><b>You</b></td><td>Policies: <b>you</b></td></tr><tr><td>Who may access it (IAM)</td><td><b>You</b></td><td><b>You</b></td><td><b>You</b></td></tr><tr><td>Encryption settings and your data</td><td><b>You</b></td><td><b>You</b></td><td><b>You</b></td></tr><tr><td>Your application code</td><td><b>You</b></td><td>–</td><td><b>You</b></td></tr></tbody></table></div>
+<p><b>Always yours</b>: your data, IAM users and permissions, and what you make public. <b>Always AWS</b>: the physical side and destroying old disks. <b>Shared</b>: patching, configuration and training, each for their own part.</p>
+<div class="callout exam"><span class="label">Exam</span><p>"Who patches the guest operating system on EC2?" You. "Who patches the OS under RDS?" AWS. "Who configures the security group?" Always you.</p></div>
+<h2>Service models</h2>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>You manage</th><th>Examples</th></tr></thead><tbody><tr><td>IaaS (infrastructure)</td><td>OS and everything above it</td><td>EC2, EBS, VPC</td></tr><tr><td>PaaS (platform)</td><td>Your code and data</td><td>Elastic Beanstalk, RDS, Lambda</td></tr><tr><td>SaaS (software)</td><td>Only your users and settings</td><td>Amazon Connect, Amazon Quick, WorkSpaces</td></tr></tbody></table></div>
+<p>Deployment models: <b>cloud</b> (everything in AWS), <b>hybrid</b> (AWS joined to your data centre), <b>on-premises / private cloud</b> (your own hardware).</p>
+<h2>The Well-Architected Framework</h2>
+<p>AWS's checklist for a good design. There are <b>six pillars</b>, and they make an excellent structure for an interview answer. Remember them as <b>C-R-O-P-S-S</b>.</p>
+<div class="table-wrap"><table><thead><tr><th>Pillar</th><th>The question it asks</th><th>Typical answers</th></tr></thead><tbody><tr><td><b>Cost optimisation</b></td><td>Are we paying for things we do not use?</td><td>Right-size, Savings Plans, Spot, lifecycle rules</td></tr><tr><td><b>Reliability</b></td><td>What happens when something fails?</td><td>Multi-AZ, backups, Auto Scaling, tested recovery</td></tr><tr><td><b>Operational excellence</b></td><td>Can we change and observe it safely?</td><td>IaC, small changes, runbooks, learning from failures</td></tr><tr><td><b>Performance efficiency</b></td><td>Is this the right tool and size?</td><td>Caching, serverless, the right database</td></tr><tr><td><b>Security</b></td><td>Who can do what, and would we notice?</td><td>Least privilege, encryption, logging</td></tr><tr><td><b>Sustainability</b></td><td>How little energy can we use?</td><td>Graviton, high utilisation, fewer copies of data</td></tr></tbody></table></div>
+<p>The free <b>Well-Architected Tool</b> asks you these questions about your own workload and lists the risks. <b>Lenses</b> add questions for a subject such as serverless or machine learning.</p>
+<h2>Moving to the cloud: strategy</h2>
+<p>The <b>Cloud Adoption Framework (CAF)</b> groups the work into six perspectives. Three are business: <b>Business, People, Governance</b>. Three are technical: <b>Platform, Security, Operations</b>. Its benefits are lower business risk, better ESG results, more revenue and higher operational efficiency. The "7 Rs" are on the <a href="migration.html">Migration</a> page.</p>
+<h2>Ways to use AWS</h2>
+<div class="table-wrap"><table><thead><tr><th>Way</th><th>Good for</th></tr></thead><tbody><tr><td>Management Console</td><td>Looking around, learning, one-off tasks</td></tr><tr><td>AWS CLI / CloudShell</td><td>Scripts and quick commands (CloudShell runs in the browser, already logged in)</td></tr><tr><td>SDKs</td><td>Calling AWS from your code</td></tr><tr><td>CloudFormation, CDK, Terraform</td><td>Anything that you will create more than once</td></tr></tbody></table></div>
+<p>Behind all of them is the same <b>API</b>, and every call is checked by <a href="iam.html">IAM</a> and can be recorded by CloudTrail.</p>
+<h2>Edge cases and traps</h2>
+<div class="table-wrap"><table><thead><tr><th>Situation</th><th>Answer</th><th>Why</th></tr></thead><tbody><tr><td>"Survive a data-centre failure at the lowest cost"</td><td>Multi-<b>AZ</b></td><td>Multi-Region costs more and is not asked for</td></tr><tr><td>"Survive a Region failure"</td><td>Multi-<b>Region</b></td><td>Multi-AZ is still inside one Region</td></tr><tr><td>Two accounts compare <code>ap-southeast-1a</code></td><td>Use <b>AZ IDs</b> (<code>apse1-az1</code>)</td><td>In older Regions the letter can point to different physical zones in each account</td></tr><tr><td>A new Region is not in the list</td><td>Enable it for the account</td><td>Regions launched after March 2019 are <b>opt-in</b></td></tr><tr><td>Traffic between two AZs costs money</td><td>Yes, about $0.01 per GB <b>in each direction</b></td><td>The same AZ with private IPs is free. Chatty systems notice this</td></tr><tr><td>"6 servers must always run, even if a zone fails, at the lowest cost"</td><td>3 zones × 3 servers = 9</td><td>2 zones would need 12</td></tr><tr><td>You hit a limit such as 5 VPCs</td><td>Ask in <b>Service Quotas</b></td><td>Many limits are soft; some are hard, such as 400 KB per DynamoDB item</td></tr></tbody></table></div>
+<h2>Interview questions</h2>
+<details class="qa"><summary>What is the difference between high availability and fault tolerance? <span class="lvl">CLF</span></summary>
+<p>High availability means that a failure causes at most a short interruption: RDS Multi-AZ fails over in one or two minutes. Fault tolerance means users notice nothing, because enough extra capacity is already running. Fault tolerance costs more, so ask how much downtime is acceptable before you choose.</p>
+</details>
+<details class="qa"><summary>Why use three Availability Zones and not two? <span class="lvl">SAA</span></summary>
+<p>Two reasons. Cost: to survive one lost zone, two zones need 100% spare capacity, three need only 50%. Quorum: systems that vote (such as etcd, Kafka or Aurora storage) need a majority after a failure, which two locations cannot give.</p>
+</details>
+<details class="qa"><summary>An entire Region goes down. What happens to your application? <span class="lvl">Interview</span></summary>
+<p>Say honestly what you designed for. "It is Multi-AZ, so a Region failure takes us down. Our backups are copied to a second Region, and we can rebuild with our templates in about four hours. The business accepted that because active/active would double the cost." A clear <b>RTO, RPO and price</b> is a better answer than "we use many Regions".</p>
+</details>
+<details class="qa"><summary>When would you <b>not</b> use the cloud? <span class="lvl">Interview</span></summary>
+<p>Steady, very large and predictable workloads can be cheaper on your own hardware. So can systems with huge data transfer out. Some data must stay in a place without a Region, and some machines need microsecond latency to a factory floor. Mention Outposts and hybrid designs as the middle way.</p>
+</details>
+</article></div></main>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/anim.js"></script>
+<script src="assets/js/anims/arch.js"></script>
+<script src="assets/js/anims/ops.js"></script>
+<script>NCA.mount()</script>
+</body>
+</html>
