@@ -1,0 +1,78 @@
+export default {
+  id: 'edgecases', title: 'Edge cases and traps', tag: 'The strange things that interviewers love',
+  board: [['net', 'house', 'Network'], ['iam', 'hat', 'Access'], ['store', 'bucket', 'Storage'], ['db', 'db', 'Databases'], ['srv', 'lambda', 'Lambda'], ['msg', 'queue', 'Messages'], ['scale', 'lb', 'Scaling'], ['edge', 'cdn', 'Edge'], ['dr', 'umbrella', 'Disaster']],
+  intro: [
+    ['Everybody knows the normal case. The job goes to the person who knows what happens when it gets strange.', ''],
+    ['Welcome to the haunted house of AWS. Nine rooms. In each one, something is broken. You have three seconds to guess.', 'sky night; pulse net; @.5 pulse iam; @1 pulse db; @1.5 pulse dr'],
+  ],
+  chapters: [
+    { t: 'Room 1: the network', piece: 'net', sky: 'night', set: 'a server -5 0 Server; b globe 5 0 Internet; n gateway.teal 0 -1.6 NAT; w wall 0 2.6 NACL', show: 'a b',
+      beats: [
+        ['The server has a public address, and an internet gateway. Still, nothing works. Why? ^ The route table! Without the route, the gateway is only a decoration.', 'bad a>b; mood a sad', 'big Missing route: 0.0.0.0/0 → IGW; good a>b; mood a happy'],
+        ['The request arrives, but the answer never comes back. ^ That is the NACL. It forgot you. Open the high ports for the answer.', 'show w; send b>a; @1 bad a>b', 'big NACL: allow 1024–65535 out'],
+        ['NAT works, but the bill is huge. ^ Somebody loads S3 through it. Gateway endpoint, for free.', 'show n; flood a>n 16; mood n sad', 'big → Gateway endpoint; mood n happy'],
+        ['Two VPCs have the same addresses, and must share one service. Peering is impossible. ^ PrivateLink does not care about addresses.', 'big Same CIDR, no peering?', 'big → PrivateLink'],
+      ], won: 'Room one. Route, NACL, endpoint, PrivateLink.' },
+    { t: 'Room 2: access denied', piece: 'iam', sky: 'dusk', set: 'a user -5 0 Admin; p building -1.6 -1.8 SCP; b bucket 4.6 0 S3 file; k key 1.6 2.6 KMS', show: 'a b',
+      beats: [
+        ['An administrator, with all rights, gets access denied. ^ Look up! An SCP of the organisation. ^ It beats every admin.', 'bad a>b; mood a angry', 'show p; glow p red', 'big SCP > admin policy'],
+        ['Anna can read the file, Ben cannot. The same file, the same S3 rights. ^ Ben may not use the key. ^ Two locks, two permissions.', 'glow p off; hide p; label a Ben', 'show k; glow k red; big kms:Decrypt is missing', 'glow k green; good a>b; mood a happy'],
+        ['You take a role in another account, and suddenly you cannot reach your own files. ^ The new hat replaced the old one. ^ A bucket policy lets you keep both.', 'mood a wow', 'big AssumeRole replaces your rights', 'big Bucket policy keeps them'],
+      ], won: 'Room two. SCP, KMS, and the replaced hat.' },
+    { t: 'Room 3: storage', piece: 'store', set: 'b bucket -4.6 0 Bucket; w wall 0 0 Block Public Access; d disk 4.6 0 EBS', show: 'b', sky: 'night',
+      beats: [
+        ['The policy says public. The world says {403|four oh three}. ^ Block public access stands in front, and it always wins.', 'mood b sad', 'show w; glow w red; big Block Public Access wins'],
+        ['The bucket shows ten gigabytes. You pay for a hundred. ^ Old versions, and uploads that nobody finished. Invisible, but not free.', 'hide w; note b 10 GB, billed: 100', 'big Old versions + unfinished uploads'],
+        ['A million tiny files go to Glacier, to save money. The bill goes up! ^ Every move costs a fee, and small files count as large ones. ^ Pack them first.', 'mood b wow', 'big Fee per object, minimum size', 'big Pack them first'],
+        ['The disk is fast, but the database is slow. ^ The server has its own limit. The lower one wins.', 'show d; mood d ok', 'big Instance limit < disk limit'],
+      ], won: 'Room three. The wall, the invisible, the tiny, the lower limit.' },
+    { t: 'Room 4: databases', piece: 'db', sky: 'dusk', set: 'p db -4.6 0 Primary; s db.blue 0 0 Standby; r db.teal 4.6 0 Replica', show: 'p s',
+      beats: [
+        ['Reads are too slow. Somebody says: we have Multi-AZ, we read from the standby. ^ No, we do not. The standby does not talk to anybody.', 'good p>s', 'mood s sleep; bad p>s; big No reads from the standby'],
+        ['You change your name, reload, and see the old name. ^ You read from a replica, and it is a second behind.', 'show r; slow p>r', 'big Replication lag → read from the primary'],
+        ['Somebody deletes a table. Three copies exist. ^ And in all three, it is gone. ^ Only a backup can travel in time.', 'boom p; boom s; boom r', 'mood * dead', 'mood * ok; big Point-in-time restore'],
+        ['The restore is done, and the app still sees the old data! ^ A restore makes a new database, with a new address. You must point the app to it.', 'mood p wow', 'big Restore = new endpoint'],
+        ['DynamoDB throttles, but the table is half empty. ^ One hot key. The rest is bored.', 'label p Partition 1; label s Partition 2; hide r; mood p dead; mood s sleep', 'big Hot partition'],
+      ], won: 'Room four. Deaf twin, late copy, no time travel, new address, hot key.' },
+    { t: 'Room 5: Lambda', piece: 'srv', set: 'l lambda 0 0 Lambda; d db -5 -1.6 Private database; w globe 5 -1.6 Internet; b bucket 5 2.6 Bucket', show: 'l', sky: 'night',
+      beats: [
+        ['The function goes into the VPC, to reach the database. Now it cannot call the payment service any more. ^ In a VPC, a function has no internet. Not even in a public subnet. ^ NAT, or an endpoint.', 'show d; good l>d', 'show w; bad l>w; mood l sad', 'big → NAT gateway or endpoint; good l>w; mood l happy'],
+        ['The database dies, although nothing is slow. ^ A thousand functions, a thousand connections. ^ RDS Proxy.', 'flood l>d 24', 'mood d dead; boom d', 'mood d ok; big → RDS Proxy'],
+        ['The bill explodes over night. ^ The function writes into the bucket that starts it. An endless circle.', 'show b; flood l>b 20; flood b>l 20; mood l wow', 'big Write to ANOTHER bucket'],
+      ], won: 'Room five. No internet, too many friends, an endless circle.' },
+    { t: 'Room 6: messages', piece: 'msg', sky: 'dusk', set: 'q queue -5 0 SQS; w worker 0 0 Worker; f queue.pink -5 3.4 FIFO; k log 4.8 0 Kinesis', show: 'q w',
+      beats: [
+        ['Every email goes out twice. ^ The work takes longer than the message is invisible. ^ Longer timeout. And be idempotent anyway.', 'send q>w; @.6 send q>w; mood w wow', 'big Visibility timeout too short', 'big + idempotent'],
+        ['One bad message, and nine good ones are repeated with it. ^ Lambda reported the whole batch as broken. ^ Report only the bad ones.', 'flood q>w 10; bad w>q', 'mood q sad', 'big Report batch item failures'],
+        ['The FIFO queue is slow. ^ Everything is in one message group. One group works on one thing at a time. ^ More groups.', 'show f; slow f>w', 'big 1 group = 1 at a time', 'big → group = customer ID; good f>w'],
+        ['And the stream stands still. ^ One bad record blocks the shard. Split the batch, and put it aside.', 'show k; mood k dead', 'big Split the batch + failure destination; mood k happy'],
+      ], won: 'Room six. Too short, too many, too few groups, blocked.' },
+    { t: 'Room 7: scaling', piece: 'scale', set: 'l lb -4.4 0 Load balancer; a server 0 0 Server; g gear 4.6 0 Auto Scaling', show: '*', sky: 'night',
+      beats: [
+        ['The app is dead, but Auto Scaling does nothing. ^ It only asks the machine: are you switched on? Yes. ^ Turn on the health checks of the load balancer.', 'mood a dead; mood g sleep', 'say a I am on…', 'say a ; big ASG: use ELB health checks; mood g happy'],
+        ['New servers start, and are killed. Start, and killed. ^ The app needs five minutes, and the check waits only one. ^ A longer grace period.', 'mood a ok; @.8 mood a dead; @.8 boom a; @1.6 mood a ok', 'mood a sleep', 'big Longer grace period; mood a happy'],
+        ['You stop a server, to look inside. A minute later, it is gone forever. ^ The group did its job. ^ Standby first.', 'mood a sleep', 'boom a; mood a dead', 'big Standby first'],
+        ['Random errors, {502|five oh two}, a few each hour. ^ The app hangs up, a moment before the load balancer. ^ Its keep-alive must be longer.', 'mood a ok; bad a>l', 'big Idle timeout: 60 s', 'big App keep-alive > 60 s; good a>l'],
+      ], won: 'Room seven. Ask the app, give it time, use standby.' },
+    { t: 'Room 8: the edge', piece: 'edge', sky: 'dusk', set: 'c cdn -4.4 0 CloudFront; k medal 0 0 Certificate; u user 4.6 0 User', show: 'c u',
+      beats: [
+        ['You made a certificate in Frankfurt, but CloudFront does not show it. ^ It only looks into us-east-1.', 'show k; mood c sad', 'big CloudFront certificate → us-east-1; mood c happy'],
+        ['The domain without www does not accept your CNAME. ^ It never will. Use an alias.', 'mood u sad', 'big Root domain → Alias; mood u ok'],
+        ['A user sees the basket of a stranger! ^ A personal page was in the cache. ^ Cache control: private.', 'mood u wow; shake', 'good c>u', 'big Cache-Control: private; mood u happy'],
+      ], won: 'Room eight. Virginia, alias, private.' },
+    { t: 'Room 9: the disaster', piece: 'dr', sky: 'storm', set: 'a island -4.4 0 Region 1; b island 4.4 0 Region 2; k key 0 2.6 KMS key', show: '*',
+      beats: [
+        ['Region one is dark. You start the servers in Region two. ^ Limit exceeded. Nobody ever raised the quotas there.', 'mood a dead; boom a', 'mood b sad; big Raise the quotas before'],
+        ['You have the data. But you cannot read it. ^ The key stayed in Region one. ^ Multi-Region keys.', 'show k; mood k dead', 'big KMS keys are regional', 'mood k happy; big Multi-Region key'],
+        ['You want to change the DNS, and the console is down, too. ^ Prepare the switch before. Health checks work without the console.', 'mood b wow', 'big Data plane, not control plane'],
+        ['And then it is over, and somebody asks: how do we get back? ^ Silence. ^ Plan the way back.', 'sky day; mood a ok; mood b happy', '', 'good b>a; big Plan the failback'],
+      ], won: 'Room nine. Quotas, keys, the switch, the way back.' },
+  ],
+  finale: [
+    ['You came out of the haunted house. ^ Did you see the pattern? Nearly every ghost was one of four.', 'sky day', ''],
+    ['A second lock, that nobody thought of. The SCP, the KMS key, the wall in front of the bucket.', 'glow iam green; glow store green; pulse iam; pulse store'],
+    ['A way back, that is missing. The NACL, the NAT, the failback. ^ Something that comes twice, or too often. Messages, connections, loops.', 'glow net green; glow dr green; pulse net; pulse dr', 'glow msg green; glow srv green; pulse msg; pulse srv'],
+    ['And a copy, that is not what you think. A standby is not a reader, a replica is not a backup, a cache is not the truth. ^ So when something is strange, ask four questions. Which second lock? Is there a way back? What if it comes twice? And which copy am I looking at? ^ With these four, you can enter any haunted house.', 'glow db green; glow edge green; glow scale green; pulse db; pulse edge', 'big Second lock? Way back? Twice? Which copy?', 'mood * happy; confetti'],
+  ],
+  outro: 'The ghosts wave goodbye. They are quite nice, once you know them.',
+};

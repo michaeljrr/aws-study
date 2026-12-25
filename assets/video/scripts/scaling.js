@@ -1,0 +1,75 @@
+export default {
+  id: 'scaling', title: 'Load balancing and auto scaling', tag: 'From one fragile server to a team that repairs itself',
+  board: [['team', 'crowd', 'The team'], ['which', 'lb', 'ALB, NLB, GWLB'], ['health', 'bell', 'Health checks'], ['state', 'brain', 'No memory'], ['asg', 'gear', 'Auto Scaling'], ['policy', 'clock', 'When to scale'], ['metric', 'scale', 'The right metric'], ['peak', 'fire', 'Sudden peaks'], ['errors', 'bug', '502, 503, 504']],
+  intro: [
+    ['One server is like a shop with one employee. It works well, until that person catches a cold.', ''],
+    ['Today we build a team: somebody who gives out the work, and somebody who hires and fires. Nine pieces.', 'pulse team; @.6 pulse which; @1.2 pulse asg; @1.8 pulse errors'],
+  ],
+  chapters: [
+    { t: 'The team', piece: 'team', set: 'u crowd -5.6 0 Users; l lb -2 0 Load balancer; a server.blue 2 -2 Zone A; b server.pink 2 2.2 Zone B; g gear 5.4 0 Auto Scaling group', show: 'u a',
+      beats: [
+        ['All users talk to one server. ^ It dies, and everybody sees an error page.', 'flood u>a 8', 'mood a dead; boom a; mood u sad'],
+        ['So we put a load balancer in front, with one address for everybody. ^ Behind it are servers in two zones. ^ Each request goes to a healthy one.', 'mood a ok; show l; good u>l', 'show b', 'good l>a; good l>b; mood u happy'],
+        ['And the Auto Scaling group counts. I want two servers. Always two. ^ One dies? ^ It starts a new one. And nobody was woken up at night.', 'show g; say g I want 2', 'mood a dead; boom a; good u>l>b', 'say g 1 is missing!; good g>a #server; mood a happy; big Self-healing'],
+      ], won: 'Piece one. One gives out the work, the other keeps the team complete.' },
+    { t: 'Three load balancers', piece: 'which', set: 'a lb -4.8 -0.6 ALB; n bolt 0 -0.6 NLB; g wall 4.8 -0.6 GWLB', show: '',
+      beats: [
+        ['There are three, and the exam loves to ask which. ^ The application load balancer reads HTTP. It understands paths, names and headers. ^ So shop goes here, and API goes there. It can carry a WAF, and even log people in.', '', 'show a; big ALB: reads HTTP (layer 7)', 'note a paths, headers, WAF, login'],
+        ['The network load balancer does not read. It is just very fast. ^ Millions of requests per second, for TCP and UDP, ^ and with one fixed address in each zone.', 'show n; big NLB: TCP, UDP, TLS (layer 4)', 'note n millions per second', 'big NLB: a static IP per zone'],
+        ['The gateway load balancer sends all traffic through a security machine, ^ such as a firewall from another company.', 'show g; big GWLB: third-party firewalls', 'note g inspects packets'],
+        ['Listen for the key words. Static IP, or UDP: network. ^ Path, or WAF: application. ^ And if they want both, a fixed address and paths? Put an NLB in front of an ALB.', 'glow n green; big Static IP, UDP → NLB', 'glow n off; glow a green; big Path, WAF → ALB', 'glow n green; good n>a; big Both? NLB → ALB'],
+      ], won: 'Piece two. ALB reads, NLB runs, GWLB inspects.' },
+    { t: 'Are you okay?', piece: 'health', set: 'l lb -4.6 0 Load balancer; a server 0 -2 Server 1; b server 0 2.2 Server 2; d db 4.8 0 Database', show: 'l a b',
+      beats: [
+        ['How does the load balancer know who is healthy? It asks, every few seconds: slash health? ^ Answer okay, and you get work. ^ No answer, and you get a break.', 'send l>a /health; send l>b /health', 'good a>l 200; good b>l 200', 'mood b dead; bad l>b'],
+        ['Here is a mistake with good intentions. The health page also asks the database. ^ The database is slow for ten seconds. ^ Now all servers say: I am sick. And all are removed at once!', 'mood b ok; show d; send a>d; send b>d', 'mood d sad; slow a>d; slow b>d', 'mood a dead; mood b dead; boom a; boom b; big A small problem became a total one'],
+        ['So ask only: are you alive? ^ And one more trap. The Auto Scaling group looks only at the machine, by default. ^ Your app can be broken, and nothing happens. Turn on ELB health checks for the group.', 'mood * ok; big /health = is the app itself alive?', 'mood a sad; note a app broken, machine fine', 'big ASG: turn on ELB health checks'],
+        ['And if servers are killed while they are still starting? ^ Then give them more time: a longer grace period.', 'mood a sleep; note a still booting…', 'big Health check grace period; mood a happy; note a '],
+      ], won: 'Piece three. Ask simple questions, and let the group listen to the answers.' },
+    { t: 'Servers without memory', piece: 'state', set: 'u user -5.4 0 Mia; l lb -2.2 0 Load balancer; a server 1.2 -2 Server 1; b server 1.2 2.8 Server 2; c cache 5 0 ElastiCache', show: 'u l a b',
+      beats: [
+        ['Mia logs in on server one, and it remembers her. ^ Her next click goes to server two. ^ Who are you? Please log in again.', 'good u>l>a; note a Mia’s cart', 'note a ; send u>l>b', 'say b Who are you?; mood u angry'],
+        ['You can glue Mia to server one. That is a sticky session. ^ But the day that server one goes away, her cart is gone, too.', 'big Sticky session = glue', 'mood a dead; boom a; mood u sad; note a '],
+        ['The real solution: the servers remember nothing. ^ The sessions live outside, in ElastiCache or DynamoDB. Files live in S3. ^ Now any server can help any person, and any server may die.', 'mood a ok; big Stateless servers', 'show c; note c Mia’s cart', 'good l>b>c; good l>a>c; mood u happy'],
+        ['When a server must leave, it finishes its open work first. ^ That is the deregistration delay. Three hundred seconds, by default.', 'big ; say a One moment, please', 'hide a; big Deregistration delay: 300 s'],
+      ], won: 'Piece four. Stateless servers. This one sentence opens many doors.' },
+    { t: 'Minimum, desired, maximum', piece: 'asg', set: 'g gear -5 0 Auto Scaling; a server 0 -1.6 1; b server 2.4 -1.6 2; c server 4.8 -1.6 3; d server 0 2.2 4; e server 2.4 2.2 5; f server 4.8 2.2 6', show: 'g a b', sky: 'mint',
+      beats: [
+        ['The group knows three numbers. The minimum: never fewer. ^ The maximum: never more, that protects your wallet. ^ And the desired number moves between them.', 'big Minimum: 2', 'big Maximum: 6', 'show c; big Desired: now 3'],
+        ['Let us calculate once. The goal is fifty percent CPU. We have three servers, and they run at eighty. ^ Three times eighty, divided by fifty, is four point eight. ^ So the group makes it five.', 'mood a sad; mood b sad; mood c sad; big Goal 50%, now 80%', 'big 3 × 80 ÷ 50 = 4.8', 'show d e; mood * happy; big → 5 servers'],
+        ['The new version arrives? ^ An instance refresh replaces all servers slowly, a few at a time.', 'big Instance refresh', 'move a 0 -1.6; mood a dead; @.8 mood a happy; @1 mood b dead; @1.8 mood b happy'],
+        ['And if you stop a server by hand, to look inside? ^ The group thinks it is sick, and kills it. ^ Put it on standby first.', 'mood c sleep', 'boom c; mood c dead', 'big Standby before you touch it; mood c ok'],
+      ], won: 'Piece five. Three numbers, and a bit of division.' },
+    { t: 'When to scale', piece: 'policy', set: 'a scale -5.4 -0.6 Target tracking; b steps -1.8 -0.6 Step; c clock 1.8 -0.6 Scheduled; d brain 5.4 -0.6 Predictive', show: '',
+      beats: [
+        ['Target tracking works like the heating in your room. Keep it at fifty. ^ That is the default choice.', 'show a; big "Keep CPU at 50%"', 'crown a'],
+        ['Step scaling: a bit too hot, plus one. Much too hot, plus three. ^ Scheduled: you know that everybody comes at eight in the morning.', 'show b; big +1 at 60%, +3 at 80%', 'show c; big "At 08:00, have 10"'],
+        ['Predictive: it learns your days and weeks, ^ and starts the servers before the people come.', 'show d', 'big Predictive: early, not late'],
+        ['You can mix servers as well. ^ On-Demand for the base, Spot for the rest.', '', 'uncrown a; big Mixed: On-Demand base + Spot'],
+      ], won: 'Piece six. A thermostat, a staircase, a calendar, and a fortune teller.' },
+    { t: 'The right metric', piece: 'metric', set: 'q queue -4.6 0 Queue; w worker 0 0 Worker; p cloud.gray 4.8 0 Slow partner API; b bars 0 3.6 2', show: 'q w p',
+      beats: [
+        ['Workers take jobs from a queue, and ask a slow partner. The queue gets longer and longer. ^ But the CPU says ten percent. The worker is only waiting! ^ Auto Scaling sees ten percent, and does nothing. Or worse, it removes workers.', 'send q>w; slow w>p', 'note w CPU 10%; mood w sleep', 'flood q>w 14; mood q sad; big CPU is the wrong metric'],
+        ['Better: ask how many messages wait for each worker. ^ Allowed waiting time, divided by the time for one job. ^ Sixty seconds, divided by two, is a target of thirty messages per worker.', 'big Backlog per instance', 'big Allowed wait ÷ time per job', 'big 60 s ÷ 2 s = 30 per worker; mood * happy'],
+      ], won: 'Piece seven. Measure what people wait for, not what the CPU feels.' },
+    { t: 'Ten o’clock, ticket sale', piece: 'peak', sky: 'storm', set: 'u crowd -5.6 0 50× users; c cdn -2.4 -2 CloudFront; l lb -2.4 2.2 Load balancer; q queue 1.6 0 SQS; d db 5.4 0 Database', show: 'u l d',
+      beats: [
+        ['At ten o’clock, the tickets go on sale. Fifty times more people, in one minute. ^ Auto Scaling needs several minutes. ^ It arrives when everything is over.', 'big 10:00', 'flood u>l 20; flood l>d 20; mood d sad', 'mood d dead; boom d; big Auto Scaling is too slow'],
+        ['So you prepare. Scheduled scaling, at half past nine. Warm pools, with servers that are already installed. ^ CloudFront takes everything that is static, and shows a waiting room.', 'mood d ok; big Scheduled scaling + warm pool', 'show c; good u>c; mood u happy; big CloudFront + waiting room'],
+        ['The orders go into a queue. ^ The database gets a calm, steady flow. ^ And you test all of this before the day.', 'show q; good l>q', 'send q>d; @.6 send q>d; @1.2 send q>d; mood d happy; sky day', 'big Load test before the sale'],
+      ], won: 'Piece eight. A sudden peak needs preparation, not reaction.' },
+    { t: '502, 503, 504', piece: 'errors', set: 'l lb -4 0 Load balancer; a server 3 0 Server; w wall -0.5 2.8 Security group', show: 'l a',
+      beats: [
+        ['Three numbers that you should recognise in your sleep. ^ {502|five oh two}: the server gave a nonsense answer, or hung up. ^ Often the server closes idle connections too early. Its keep-alive must be longer than the sixty seconds of the load balancer.', '', 'bad a>l ???; big 502: bad answer', 'big Keep-alive of the app > 60 s'],
+        ['{503|five oh three}: there is nobody healthy to ask. ^ Look at the health checks, and at the security group. The server must let the load balancer in. ^ That is the most common mistake of all.', 'mood a dead; big 503: nobody is healthy', 'show w; bad l>a', 'glow w red; big Allow the load balancer’s group'],
+        ['{504|five oh four}: the server is there, but too slow. ^ Give it more time, or better: move the long work into a queue.', 'hide w; mood a sleep; slow l>a; big 504: too slow', 'mood a happy; big Long work → asynchronous'],
+      ], won: 'Piece nine. Nonsense, nobody, too slow.' },
+  ],
+  finale: [
+    ['Look at your team now. One address, many servers, ^ the right load balancer in front, ^ and simple questions about health.', 'glow team green; pulse team', 'send team>which; glow which green', 'send which>health; glow health green'],
+    ['The servers remember nothing, ^ so the group can add and remove them, ^ with the right policy, and the right metric.', 'send health>state; glow state green', 'send state>asg; glow asg green', 'send asg>policy; glow policy green; @.8 send policy>metric; @.8 glow metric green'],
+    ['You are ready for the big day, ^ and you can read the errors.', 'glow peak green; pulse peak', 'glow errors green; pulse errors'],
+    ['And do not forget what stands behind the team. ^ Twenty new servers mean twenty times more connections to the database. ^ Name this problem before the interviewer does, together with RDS Proxy, and you get the point for it.', '', 'big Scaling the app can kill the database', 'big → RDS Proxy; mood * happy; confetti'],
+  ],
+  outro: 'That is how AWS stays awake, while you sleep.',
+};

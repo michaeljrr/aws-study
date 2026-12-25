@@ -5,6 +5,7 @@
 
   const PAGES = [
     { id: 'home', file: 'index.html', title: 'Home', short: 'Home' },
+    { id: 'videos', file: 'videos.html', title: '3D videos', short: 'Videos' },
     { id: 'method', file: 'method.html', title: 'How to answer AWS questions', short: 'Method', group: 'start' },
     { id: 'chooser', file: 'chooser.html', title: 'Which service, when?', short: 'Chooser', group: 'start' },
     { id: 'changes', file: 'changes.html', title: 'What changed (2025–2026)', short: 'Changes', group: 'start' },
@@ -39,7 +40,7 @@
     { id: 'cheatsheet', file: 'cheatsheet.html', title: 'Numbers & cheat sheet', short: 'Cheat sheet', group: 'practice' },
   ];
   const GROUPS = [
-    { name: null, ids: ['home'] },
+    { name: null, ids: ['home', 'videos'] },
     { name: 'Start here', ids: PAGES.filter(p => p.group === 'start').map(p => p.id) },
     { name: 'Topics (in learning order)', ids: PAGES.filter(p => p.topic).map(p => p.id) },
     { name: 'Interview', ids: PAGES.filter(p => p.group === 'interview').map(p => p.id) },
@@ -216,6 +217,15 @@
       const paint = () => { const d = isDone(pageId); b.textContent = d ? '✓ Done (click to undo)' : 'Mark topic as done'; b.classList.toggle('on', d); };
       b.onclick = () => { setDone(pageId, !isDone(pageId)); paint(); }; paint();
       slot.append(b, h('a', { class: 'pill link', href: 'quiz.html?topic=' + pageId }, 'Practice questions'), h('a', { class: 'pill link', href: 'flashcards.html?deck=' + pageId }, 'Flashcards'));
+    }
+    // ----- 3D video card (list of videos: assets/video/catalog.js) -----
+    const VIDS = { designs: [['designs-web', 'web app, short links, images, flash sale'], ['designs-live', 'chat, live events, video, SaaS']], interview: [['method', 'how to answer AWS questions']] };
+    if (content && (page.topic || page.group === 'start' || ['designs', 'interview', 'edgecases', 'exams'].includes(pageId))) {
+      let after = slot || $('.lead', content);
+      for (const [id, title] of VIDS[pageId] || [[pageId, page.title]]) {
+        const a = h('a', { class: 'vp-teaser', href: 'watch.html?v=' + id }, h('img', { src: `assets/video/thumbs/${id}.jpg`, alt: '', width: 480, height: 270 }), h('span', null, h('b', null, '▶ Watch: ' + title), h('small', null, 'Animated 3D video with voice-over and subtitles')));
+        if (after) after.after(a); after = a;
+      }
     }
     if (content && (page.topic || page.group === 'start')) {
       const seq = PAGES.filter(p => p.topic || p.group === 'start');

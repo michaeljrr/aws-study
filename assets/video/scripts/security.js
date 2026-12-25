@@ -1,0 +1,76 @@
+export default {
+  id: 'security', title: 'Encryption and security services', tag: 'Keys, secrets, and a team of guards with strange names',
+  board: [['who', 'camera', 'Three watchers'], ['guards', 'dog', 'Three detectives'], ['kms', 'key', 'KMS'], ['keys', 'safe', 'Whose key?'], ['secret', 'lock', 'Secrets'], ['cert', 'medal', 'Certificates'], ['net', 'wall', 'Network guards'], ['logs', 'log', 'Safe logs'], ['hack', 'fire', 'The bad day']],
+  intro: [
+    ['GuardDuty, Inspector, Macie, Detective. It sounds like a crime series. And somehow, it is one.', ''],
+    ['Today you meet the whole team, and learn who does which job. Nine pieces. And at the end, we catch somebody.', 'pulse guards; @.6 pulse kms; @1.2 pulse hack'],
+  ],
+  chapters: [
+    { t: 'Three watchers', piece: 'who', set: 't camera -4.8 0 CloudTrail; c photo 0 0 Config; w clock 4.8 0 CloudWatch', show: '',
+      beats: [
+        ['Port 22 is open to the world, since Monday. Who did it? ^ CloudTrail knows. It writes down every API call. ^ Alice, on Monday, at three minutes past two.', '', 'show t; big Who did it? → CloudTrail', 'note t Alice, Monday 14:03'],
+        ['How did it look before, and is it allowed? ^ That is Config. It takes a photo of your settings after each change, and checks them against rules.', '', 'show c; big What does it look like? → Config; note c port 22: closed → open'],
+        ['And how is the server feeling now? ^ CloudWatch. CPU, errors, alarms.', '', 'show w; big How is it doing? → CloudWatch; note w CPU 80%'],
+        ['Who did it, what does it look like, how is it doing. ^ Three questions, three services. This is asked in every single exam.', 'pulse t; @.5 pulse c; @1 pulse w', 'mood * happy'],
+      ], won: 'Piece one. Trail: who. Config: what. Watch: how.' },
+    { t: 'Three detectives', piece: 'guards', sky: 'dusk', set: 'g dog -5.4 -0.4 GuardDuty; i search -1.8 -0.4 Inspector; m book 1.8 -0.4 Macie; d star 5.4 -0.4 Security Hub', show: '',
+      beats: [
+        ['GuardDuty is the dog. It sleeps with one eye open, and barks when something is strange. ^ A server talks to a criminal address. A login from two countries at once. ^ You turn it on with one click.', 'show g', 'say g Woof!; mood g angry; big GuardDuty: threats, now', 'big One click, no agents to start'],
+        ['Inspector looks for weak points, before somebody uses them. ^ This package has a known hole. ^ It checks servers, container images, and functions.', 'say g ; show i', 'big Inspector: weaknesses', 'note i EC2, images, Lambda'],
+        ['Macie reads your S3 buckets, and finds personal data. ^ This bucket has passport numbers!', 'show m', 'mood m wow; big Macie: personal data in S3'],
+        ['And Security Hub collects all these reports, on one table. ^ Want to know why it happened? Then call the one with the right name: Detective.', 'show d; good g>i>m>d', 'big Security Hub: all findings · Detective: why?'],
+      ], won: 'Piece two. Threats, weaknesses, personal data.' },
+    { t: 'A key for the key', piece: 'kms', set: 'k safe -5 0 KMS key; d key 0 -1.6 Data key; f video 0 2.4 10 GB file; b bucket 5 0 Storage', show: 'k f',
+      beats: [
+        ['You want to encrypt a ten gigabyte file. KMS holds your master key. But that key never leaves the house, ^ and KMS takes only four kilobytes. ^ So how do you do it?', 'glow k yellow', 'bad f>k; big KMS encrypts max. 4 KB', 'mood f sad'],
+        ['With an envelope. ^ KMS gives you a small data key, two times. Once readable, once locked. ^ With the readable one, you encrypt the file, right where it is. Then you throw it away.', 'big Envelope encryption', 'show d; good k>d #key', 'good d>f; mood f happy; note f encrypted; big Encrypt, then forget the plain key'],
+        ['The locked key stays next to the file. ^ To read it later, you ask KMS: please open this small key. ^ KMS checks your rights, writes it into the log, and opens it.', 'good f>b; note b file + locked key', 'send b>k #key', 'good k>b #key; big Every use is checked and logged'],
+      ], won: 'Piece three. A small key for the file, a big key for the small one.' },
+    { t: 'Whose key is it?', piece: 'keys', set: 'a key.gray -5.4 -0.6 AWS owned; b key -1.8 -0.6 AWS managed; c key.pink 1.8 -0.6 Customer managed; h chip 5.4 -0.6 CloudHSM', show: '',
+      beats: [
+        ['There are four levels. AWS owned: invisible, and free. ^ AWS managed: you see it being used, but you cannot change its rules, or share it.', 'show a; note a invisible, free', 'show b; note b no sharing'],
+        ['Customer managed: one dollar a month, and you decide everything. ^ Who may use it, which other account, when it rotates.', 'show c; note c $1 a month', 'glow c green; big Control, sharing, rotation'],
+        ['And CloudHSM: your own hardware. Not even AWS can see the keys. ^ But if you lose them, nobody can help you.', 'show h; note h your hardware', 'mood h wow; big Lost keys = lost data'],
+        ['You want to delete a key? KMS waits at least seven days, up to thirty. ^ Because without the key, the data is gone, forever. ^ So first, only disable it, and see who starts to cry.', 'big Delete: 7–30 days of waiting', 'mood c wow', 'big Disable first'],
+        ['A key lives in one Region. ^ When it rotates, the old material stays, so old files can still be read.', 'big Keys are regional', 'big Rotation: old data stays readable; mood * happy'],
+      ], won: 'Piece four. Need control? Customer managed.' },
+    { t: 'Where is the password?', piece: 'secret', set: 'a server -5 0 App; s safe 0 -1.6 Secrets Manager; p book 0 2.6 Parameter Store; d db 5 0 Database', show: 'a d',
+      beats: [
+        ['Please, not in the code. And not in a file called passwords. ^ Secrets Manager keeps it, and changes it by itself, every month for example. ^ The app asks for it when it starts, and nobody ever sees it.', 'note a password123; mood a sad', 'note a ; show s; good s>d new password', 'good s>a; good a>d; mood a happy; big Automatic rotation'],
+        ['Parameter Store is the simple sister. For settings and simple secrets. ^ Standard is free. But it does not rotate.', 'show p; note p free', 'big Parameter Store: no rotation'],
+        ['So: rotation in the question? ^ Secrets Manager. ^ Cheap settings? Parameter Store.', 'big "Rotate automatically"?', 'glow s green; big → Secrets Manager', 'glow p green; big Settings → Parameter Store'],
+      ], won: 'Piece five. A secret that changes itself.' },
+    { t: 'The little lock in the browser', piece: 'cert', set: 'u user -5.4 0 Browser; l lb 0 0 Load balancer; c medal -2.4 -2.8 ACM; s server 5.4 0 Server', show: 'u l s',
+      beats: [
+        ['HTTPS needs a certificate. ACM gives you one for free, ^ and puts it on load balancers, CloudFront, and API Gateway.', 'show c; good c>l', 'good u>l #lock; mood u happy'],
+        ['And it renews it. But only if you proved with DNS that the domain is yours. ^ A certificate that you import from somewhere else is never renewed. ^ One Sunday, it ends, and your shop is red. So set an alarm.', 'big DNS validation → automatic renewal', 'mood c sleep; big Imported: no renewal!', 'mood u angry; bad u>l; big Set an alarm'],
+        ['And behind the load balancer? The way to the server can be open. ^ If the rules say encryption everywhere, use an HTTPS target group. ^ There, a self-signed certificate is good enough.', 'mood u ok; mood c ok; send l>s', 'good l>s #lock; big HTTPS target group', 'mood s happy'],
+      ], won: 'Piece six. Free certificates, renewed over DNS.' },
+    { t: 'Guards on the road', piece: 'net', set: 'b bug -5.8 0 The internet; s shield -2.6 0 Shield; w wall 0.6 0 WAF; n gateway.red 3.8 0 Network Firewall; a server 6.6 0 App', show: '*',
+      beats: [
+        ['Shield stops floods of packets. ^ WAF reads web requests. SQL injection, bots, whole countries.', 'flood b>s 18; note s DDoS', 'bad b>s>w; note w HTTP'],
+        ['The Network Firewall reads all the traffic of your VPC. ^ For example: servers may only talk to these ten domains.', 'pulse n; note n all VPC traffic', 'bad a>n evil.com; big Allow only known domains'],
+        ['And you have eighty accounts? ^ Firewall Manager puts the same rules into all of them. ^ A question about compliance papers, like SOC or ISO? That is Artifact.', 'big 80 accounts, same rules?', 'big → Firewall Manager', 'big AWS audit reports → Artifact'],
+      ], won: 'Piece seven. Floods, requests, domains.' },
+    { t: 'Logs that nobody can change', piece: 'logs', set: 'a building.blue -5 -2.2 Prod; b building.pink -3 1.6 Dev; t camera 0 0 Organisation trail; s safe 5 0 Log account', show: 'a b t', sky: 'night',
+      beats: [
+        ['A good thief deletes the camera pictures. ^ So the pictures must not stay in the house. ^ One trail for all accounts writes into a separate log account, with Object Lock.', 'send a>t; send b>t', 'mood t wow', 'show s; good t>s; big Separate account + Object Lock'],
+        ['CloudTrail shows ninety days of management events, for free. Created, changed, deleted. ^ But who read this one file in S3? ^ That is a data event. It is off by default, and costs money. Turn it on for important buckets.', 'big Management events: on, 90 days', 'big "Who read this object?"', 'big Data events: off by default'],
+        ['And Config can even repair. ^ Somebody opens a bucket, a rule sees it, ^ and an automation closes it again. Before the coffee is ready.', 'sky day', 'mood b wow; big Config rule', 'mood * happy; big + SSM Automation = self-repair'],
+      ], won: 'Piece eight. Keep the evidence in another house.' },
+    { t: 'The bad day', piece: 'hack', sky: 'storm', set: 'g dog -5.6 -1 GuardDuty; s server 0 -1 Hacked server; r hat 0 3 Its role; c camera 5.4 -2 Snapshot; n server.green 5.4 2.4 Clean server', show: 's',
+      beats: [
+        ['Sunday morning. The dog barks. ^ One of your servers is mining cryptocurrency. What do you do? ^ Do not switch it off! Its memory is evidence.', 'show g; say g Woof! Woof!; mood g angry', 'say g ; mood s dead; send s>g #coin', 'big Do not switch it off'],
+        ['One: contain. A security group without any rules. Now it is alone. ^ Two: take back its role sessions. The stolen keys must stop working.', 'glow s yellow; big 1. Isolate it', 'show r; mood r sleep; big 2. Revoke the role’s sessions'],
+        ['Three: save the evidence. Snapshots. ^ Four: understand. CloudTrail, flow logs, Detective. How did they come in, and what else did they touch?', 'show c; good s>c; big 3. Snapshots', 'big 4. How did they get in?'],
+        ['Five: build a clean one from a clean image, and close the hole. ^ And look into every Region. ^ Miners love the ones that you never visit.', 'show n; good c>n; mood n happy; big 5. Rebuild, do not repair; sky day', 'big Check ALL Regions', 'mood * happy'],
+      ], won: 'Piece nine. Isolate, revoke, save, understand, rebuild.' },
+  ],
+  finale: [
+    ['The team stands together. Three watchers see everything. ^ Three detectives look for threats, holes, and private data.', 'glow who green; pulse who', 'send who>guards; glow guards green'],
+    ['Your data is locked, with a key for the key. ^ You know whose key it is. ^ And passwords change by themselves.', 'glow kms green; pulse kms', 'send kms>keys; glow keys green', 'send keys>secret; glow secret green'],
+    ['The browser shows its little lock, ^ the guards stand on the road, ^ and the logs are safe in another house.', 'glow cert green; pulse cert', 'glow net green; pulse net', 'glow logs green; pulse logs'],
+    ['And when the bad day comes, you stay calm, since you have a list. ^ In the interview, say it in this order: contain, keep evidence, understand, rebuild, learn. ^ Most people start with: I delete the server. Now you know better.', 'glow hack green; pulse hack', 'big Contain → evidence → understand → rebuild → learn', 'mood * happy; confetti'],
+  ],
+  outro: 'Case closed. The dog gets a treat.',
+};

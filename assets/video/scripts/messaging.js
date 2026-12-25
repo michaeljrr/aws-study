@@ -1,0 +1,76 @@
+export default {
+  id: 'messaging', title: 'Queues, events and streams', tag: 'How services talk without holding hands',
+  board: [['why', 'mail', 'Loose coupling'], ['sqs', 'queue', 'SQS'], ['vis', 'clock', 'Visibility'], ['fifo', 'ticket', 'FIFO'], ['sns', 'horn', 'SNS fan-out'], ['bus', 'bus', 'EventBridge'], ['stream', 'log', 'Kinesis'], ['fire', 'truck', 'Firehose'], ['order', 'scale', 'Task or fact?']],
+  intro: [
+    ['The payment service is down for two minutes. In a bad system, the shop loses every order. In a good one, nobody notices.', ''],
+    ['The difference is one small thing in the middle. Nine pieces about boxes, horns, buses and rivers.', 'pulse sqs; @.6 pulse sns; @1.2 pulse bus; @1.8 pulse stream'],
+  ],
+  chapters: [
+    { t: 'Do not hold hands', piece: 'why', set: 'a server -5 0 Shop; b server.pink 5 0 Payment; q queue 0 0 Queue', show: 'a b',
+      beats: [
+        ['The shop calls the payment service directly. They hold hands. ^ Payment falls, ^ and pulls the shop down with it.', 'link a-b; good a>b', 'mood b dead; boom b; bad a>b', 'mood a dead; boom a; big Tight coupling'],
+        ['Now put a queue between them. The shop leaves a message, and goes on. ^ Payment is down? The messages wait. ^ It comes back, and works through them. Nothing is lost.', 'mood a ok; unlink a-b; show q; mood b dead; good a>q', 'send a>q; @.5 send a>q; @1 send a>q; mood a happy', 'mood b ok; good q>b; @.6 good q>b; @1.2 good q>b; mood b happy; big Loose coupling'],
+        ['You pay a price, of course. The customer sees: order received. ^ Not: order confirmed. ^ Say that in the interview. A good engineer names the price.', 'big "Order received"', 'big …not "order confirmed"', ''],
+      ], won: 'Piece one. A message in the middle.' },
+    { t: 'The queue', piece: 'sqs', set: 'p crowd -5.6 0 Orders; q queue -1.6 0 SQS; a worker 3 -2 Worker 1; b worker.blue 3 2.4 Worker 2; d db 6 0 Database', show: 'p q a d',
+      beats: [
+        ['SQS is a queue. Each message is work to do, ^ and exactly one worker takes it.', 'good p>q', 'good q>a>d; big One message → one worker'],
+        ['The big sale starts. Ten times more orders. ^ The queue just gets longer. It is a shock absorber. ^ Add a second worker, and it gets shorter again.', 'flood p>q 24', 'size q 1.3; mood d happy; big A buffer for peaks', 'show b; good q>a>d; good q>b>d; size q 1'],
+        ['Messages stay for four days, unless you change it. Fourteen days at most. ^ One message can have one megabyte. It was 256 kilobytes for many years. ^ And with long polling, a worker waits up to twenty seconds, instead of asking all the time. That is cheaper.', 'big 4 days, max. 14', 'big Max. 1 MiB (old exams: 256 KB)', 'big Long polling: 20 s'],
+        ['When you read: decouple, buffer, or requests get lost in a peak. ^ Think SQS.', 'big "Decouple", "buffer", "peak"', 'crown q; big → SQS'],
+      ], won: 'Piece two. Work to do, for one worker each.' },
+    { t: 'The invisible message', piece: 'vis', set: 'q queue -5 0 Queue; a worker 0 -2 Worker 1; b worker.blue 0 2.4 Worker 2; d trash 5 0 Dead-letter queue', show: 'q a b',
+      beats: [
+        ['A worker takes a message. But the queue does not delete it. ^ It only makes it invisible, for thirty seconds. ^ The worker finishes, and deletes it itself. Good.', 'send q>a', 'big Invisible for 30 s', 'good a>q done, delete!'],
+        ['Now the worker crashes in the middle. ^ Thirty seconds later, the message appears again, ^ and the next worker does it. Nothing is lost!', 'send q>a; @.9 mood a dead; @.9 boom a', 'pulse q; big It becomes visible again', 'good q>b; mood b happy'],
+        ['But what if the work takes a minute? ^ After thirty seconds, a second worker gets the same message. ^ Done twice! So the time must be longer than the work.', 'mood a ok; send q>a; note a needs 60 s', 'send q>b', 'big Visibility timeout > working time'],
+        ['And some messages are poison. Every worker who touches them crashes. ^ After three tries, for example, it goes to the dead-letter queue. ^ Put an alarm on that one, and look at it in the morning.', 'note a ; bad q>a; mood a dead; @.8 bad q>b; @.8 mood b dead', 'show d; send q>d #skull; big Dead-letter queue', 'mood * ok; big + an alarm'],
+      ], won: 'Piece three. Not deleted, only invisible.' },
+    { t: 'In the right order', piece: 'fifo', set: 'q queue -4.6 -1.6 Standard; f queue.pink -4.6 2.4 FIFO; a user 1.6 -2 Mia; b user.blue 1.6 2.6 Ben; w worker 5.6 0.4 Workers', show: 'q w',
+      beats: [
+        ['The normal queue is endlessly fast. But it promises only two things: at least once, ^ and in roughly the right order. ^ For thumbnails, perfect. For a bank account, not.', 'good q>w', 'big At least once, best-effort order', 'mood w wow'],
+        ['FIFO: first in, first out. In exact order, and a copy is removed for five minutes. ^ The name must end in dot fifo.', 'show f; good f>w; big Exact order, no duplicates for 5 min', 'note f orders.fifo'],
+        ['But does everything really need one order? ^ Mia’s steps must be in order. And Ben’s steps. But Mia and Ben do not care about each other! ^ So use the customer as the message group. Then the groups run in parallel.', 'big One order for all = slow', 'show a b; good a>w; good b>w', 'big MessageGroupId = customer'],
+      ], won: 'Piece four. Order per customer, not for the whole world.' },
+    { t: 'Tell everybody', piece: 'sns', set: 'o server -5.6 0 Order paid; h horn -2 0 SNS; a queue 2.2 -2.4 Shipping; b queue.pink 4.4 0.2 Invoice; c queue.yellow 2.2 3 Statistics', show: 'o h',
+      beats: [
+        ['An order is paid. Three teams want to know. ^ SNS is a megaphone. You say it once, ^ and all subscribers hear it.', 'good o>h', 'pulse h; say h Order 42 is paid!', 'show a b c; good h>a; good h>b; good h>c; big One message → all subscribers'],
+        ['But a megaphone has no memory. Who is not listening, misses it. ^ That is why each subscriber gets its own queue. ^ Statistics is broken today? Its messages wait, and the others do not even notice.', 'big SNS stores nothing', 'big SNS + SQS = fan-out', 'mood c sleep; good o>h; good h>a; good h>b; send h>c; mood a happy; mood b happy'],
+        ['And with a filter, everybody hears only what is important for them.', 'big Filter policy per subscriber; mood * happy'],
+      ], won: 'Piece five. Say it once. A queue for each listener.' },
+    { t: 'The clever bus', piece: 'bus', set: 'a server -6 -2.2 EC2 stopped; s cloud -3.6 0 SaaS partner; c clock -6 2.6 Schedule; b bus -0.4 0.4 EventBridge; l lambda 5.6 -2.2 Lambda; q queue 3.2 0 Queue; m mail 5.6 2.6 Alert', show: 'b', sky: 'mint',
+      beats: [
+        ['EventBridge is a bus that reads its passengers. ^ AWS services get on by themselves. A server stopped. ^ So do partners, like a shop system, and your own apps.', '', 'show a; good a>b', 'show s; good s>b'],
+        ['And then come the rules. They look into the event. ^ Paid, and more than a hundred dollars? To the queue. ^ A security problem? Wake up a person.', 'big Rules read the content', 'show q; good b>q; big amount > 100', 'show m; good b>m'],
+        ['It also has the best alarm clock in AWS, the scheduler. ^ Every night at two, or once, on the third of March. In your time zone.', 'show c l; good c>b>l', 'big EventBridge Scheduler'],
+        ['Reacting to AWS events, filtering, cron. ^ Those are the words for EventBridge.', '', 'crown b; big AWS events, SaaS, rules, cron'],
+      ], won: 'Piece six. A bus with rules and a clock.' },
+    { t: 'The river', piece: 'stream', set: 'p phone -5.8 0 Clicks; g grid 0 -0.4 2x6x1.1 Shards; a brain 5.6 -2 Fraud check; b screen 5.6 2.2 Dashboard', show: 'p g',
+      beats: [
+        ['Now something very different. In a queue, a message is taken, and gone. ^ Kinesis is a river, or better, a log. Everything stays, in order, for one day, or up to a year.', 'big Queue: taken = gone', 'good p>g; row g 0 .blue 1, 2, 3, 4, 5, 6; row g 1 .pink 1, 2, 3, 4'],
+        ['Many readers can read the same thing, each at its own speed. ^ The fraud check is at number six. The dashboard only at three. ^ And when you find a bug, you go back, and read it all again.', 'show a b; good g>a; slow g>b', 'tint g 0,5 green; tint g 0,2 yellow', 'tint g 0,* orange; big Replay!'],
+        ['The river has several lanes, called shards. The partition key chooses the lane. ^ In one lane, the order is exact. ^ One megabyte per second goes into each. A bad key makes one lane too full. You know that problem from DynamoDB.', 'tint g 0,* blue; tint g 1,* pink; big Order per shard', 'pulse g', 'tint g 0,* red; tint g 1,* gray; big Hot shard: 1 MB/s in'],
+        ['And one bad record blocks its lane, until you split the batch, and move it away. ^ In a queue, a bad message blocks nothing. ^ Already using Kafka? Then the service is called MSK.', 'cell g 0,3 .red ☠; big A bad record blocks the shard', 'big A bad message in SQS blocks nothing', 'big Existing Kafka → MSK'],
+      ], won: 'Piece seven. A log, that many can read again and again.' },
+    { t: 'The delivery van', piece: 'fire', set: 'p log -5.6 0 Events; f truck -1.4 0 Firehose; s bucket 3.4 -2 S3; r db 3.4 2.4 Redshift; o search 6 0.2 OpenSearch', show: 'p f',
+      beats: [
+        ['And if you only want the data in S3, and no code at all? ^ Firehose is a delivery van. It collects for a while, and then it drives.', 'big "Load to S3, no code"', 'good p>f; @.4 good p>f; @.8 good p>f; size f 1.2'],
+        ['To S3, to Redshift, or to OpenSearch. ^ On the way, it can even change the format to Parquet.', 'size f 1; show s r o; good f>s; good f>r; good f>o', 'big It can convert to Parquet'],
+        ['But it waits, to fill the van. So it is seconds to minutes late. ^ Real time, in under a second? Kinesis Data Streams. ^ Near real time, no code? Firehose. And Firehose cannot replay.', 'mood f sleep; big Seconds to minutes', 'big Real time → Data Streams', 'big Near real time, no code → Firehose'],
+      ], won: 'Piece eight. A van that delivers, but does not run.' },
+    { t: 'Task or fact?', piece: 'order', set: 't ticket -4 0 A task; f photo 4 0 A fact', show: '*',
+      beats: [
+        ['How do you choose, under stress, in an interview? Ask one question. Is it a task, or a fact? ^ A task is done once, and then forgotten. Send this email. That is SQS.', 'big Task or fact?', 'glow t green; note t SQS; good f>t'],
+        ['A fact happened, and stays true. Mia clicked. ^ Many want to know it, in order, maybe again next month. ^ That is a stream.', 'glow f green', 'note f Kinesis, Kafka', 'mood f happy'],
+        ['And two special words. An old application speaks JMS, AMQP, or uses RabbitMQ? ^ Do not rewrite it. Take Amazon MQ.', 'big JMS, AMQP, RabbitMQ?', 'big → Amazon MQ'],
+        ['One last hard one. You save the order, and send the event. But the second step fails. ^ Two systems cannot commit together. ^ So write the event into the same database, in the same transaction, and send it from there. That is the outbox.', 'mood * wow; bad t>f', 'big Two systems, no shared commit', 'big Transactional outbox; mood * happy'],
+      ], won: 'Piece nine. A task goes to a queue, a fact goes to a stream.' },
+  ],
+  finale: [
+    ['One order, through the whole picture. The shop does not hold hands. ^ It shouts once: paid!', 'glow why green; pulse why', 'send why>sns; glow sns green'],
+    ['Every team has a queue. ^ Workers take messages, that are only invisible, ^ and Mia’s steps stay in order.', 'send sns>sqs; glow sqs green', 'send sqs>vis; glow vis green', 'send vis>fifo; glow fifo green'],
+    ['The bus informs the rest of the company, by rules. ^ The river carries all clicks, ^ the van brings them to S3. ^ And you know which one to take.', 'glow bus green; pulse bus', 'glow stream green; pulse stream', 'send stream>fire; glow fire green', 'glow order green; pulse order'],
+    ['One table for your memory. Work to do: SQS. ^ Tell everybody: SNS. Something happened, with rules: EventBridge. ^ Many events, in order, read again: Kinesis. ^ If you know these four sentences, you own a good part of the exam.', 'big Work to do → SQS', 'big Tell all → SNS · Rules → EventBridge', 'big Ordered, replay → Kinesis', 'mood * happy; confetti'],
+  ],
+  outro: 'Now all the parts can talk. And everything they say can be analysed.',
+};

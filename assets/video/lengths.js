@@ -1,0 +1,2 @@
+/* seconds per video, written by tools/video/gallery.sh */
+export const LENGTHS = {"ai":380,"big-picture":355,"changes":311,"chooser":281,"cloud":422,"containers":396,"cost":370,"data":349,"designs-live":319,"designs-web":331,"disks":377,"ec2":421,"edge":412,"edgecases":373,"exams":287,"hybrid":346,"iam":481,"messaging":415,"method":303,"migration":323,"nosql":473,"ops":355,"rds":454,"resilience":389,"s3":477,"scaling":398,"security":400,"serverless":446,"vpc":461};

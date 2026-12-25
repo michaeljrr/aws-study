@@ -1,0 +1,72 @@
+export default {
+  id: 'cloud', title: 'Cloud basics', tag: 'Where the computers are, and who looks after what',
+  board: [['rent', 'coin', 'Rent, not buy'], ['grow', 'server', 'Scale and elastic'], ['region', 'island', 'Regions and zones'], ['scope', 'globe', 'Global or zonal?'], ['near', 'pin', 'Edge and outposts'], ['share', 'hand', 'Shared responsibility'], ['pillars', 'bank', 'Six pillars'], ['use', 'laptop', 'Ways to use AWS']],
+  intro: [
+    ['What is the cloud? Honestly, it is somebody else’s computer. But that small idea changed how every company builds software.', ''],
+    ['Eight pieces, and you will understand where your app really lives, what happens when a building burns down, and whose job it is to fix it.', 'pulse rent; @.6 pulse region; @1.2 pulse share; @1.8 pulse pillars'],
+  ],
+  chapters: [
+    { t: 'Rent, do not buy', piece: 'rent', set: 'y user -5 0 You; s server -1.6 0 Your own server; c cloud 2.2 0 AWS; b bars 5.6 0 2 Money', show: 'y',
+      beats: [
+        ['In the old days, you guessed how many servers you need. You bought them, and you waited for weeks. ^ Guess too low, and the site crashes. Guess too high, and expensive machines stand around and sleep.', 'show s; slow y>s #coin', 'mood s sleep; mood y sad; note s bought, but idle'],
+        ['With AWS, you ask for a server, ^ and a minute later you have one. ^ You delete it, and you stop paying.', 'show c; mood y ok; good y>c one server, please', 'good c>y #server', 'hide s; mood y happy; big Pay only for what you use'],
+        ['One big cost at the start becomes a small running cost. ^ The exam calls this: trade fixed expense for variable expense.', 'show b; names b Before, Now; bars b 10 3; barcolor b 0 red; barcolor b 1 green', 'big Fixed expense → variable expense'],
+        ['There are six such advantages. Variable cost. The bulk price of a giant. ^ No more guessing. Speed. ^ No data centre to run. And going global in minutes.', 'big Variable cost · economies of scale', 'big No guessing · speed and agility', 'big No data centres · global in minutes'],
+      ], won: 'Piece one. A slow guess became a quick adjustment.' },
+    { t: 'Growing and shrinking', piece: 'grow', set: 'u crowd -5.4 0 Users; a server -1.6 -0.8 Server; b server.pink 1.6 -0.8 Server 2; c server.teal 4.8 -0.8 Server 3', show: 'u a',
+      beats: [
+        ['More users arrive. You have two choices. ^ Make the machine bigger. That is vertical scaling. It needs a restart, and one day there is no bigger one. ^ Or take more machines. That is horizontal scaling.', 'flood u>a 10', 'size a 1.25; big Vertical = bigger', 'size a 1; show b c; big Horizontal = more; flood u>b 5; flood u>c 5'],
+        ['Scalable means that you can grow. ^ Elastic means that you grow, and also shrink again, all by yourself. ^ At night, the extra servers disappear, and so does their price.', 'big Scalable: it can grow', 'big Elastic: it grows AND shrinks', 'sky night; hide b c; mood u sleep; mood a happy'],
+        ['Two more words that people mix up. ^ High availability: something breaks, and after a short break it works again. ^ Fault tolerance: something breaks, and nobody notices, because the spare was already running.', 'sky day; mood u ok; show b', 'mood a dead; boom a; big High availability = short interruption', 'big Fault tolerance = no interruption; good u>b; mood u happy'],
+        ['And durability is something else again. ^ Not: can I reach my file now? But: will it still exist?', 'big Durability', 'big Available: now? · Durable: still there?'],
+      ], won: 'Piece two. Elastic, available, tolerant, durable. Four words, four meanings.' },
+    { t: 'Regions and zones', piece: 'region', set: 'r island -5.2 -1.8 Region Singapore; q island 5.2 -1.8 Region Frankfurt; a building.blue -2.4 1.4 Zone A; b building.pink 0 1.4 Zone B; c building.teal 2.4 1.4 Zone C', show: 'r q', sky: 'mint',
+      beats: [
+        ['Where are these computers? In Regions. Forty of them, at the end of 2026. ^ Regions are islands. Nothing leaves a Region unless you copy it.', '', 'pulse r; pulse q; big A Region is an island'],
+        ['Look closer. A Region has several Availability Zones. ^ Each zone is one or more data centres, with its own power, cooling and network. ^ They are kilometres apart, but joined by very fast private lines.', '', 'show a b c; big Zone = own power, cooling, network', 'link a-b,b-c green'],
+        ['Now a fire. Zone A goes dark. ^ If all your servers were in A, you are gone. ^ If they are spread, zones B and C carry on. This is what people mean by Multi-AZ.', 'sky storm; mood a dead; boom a; unlink a-b', 'big Everything in one zone = gone', 'sky day; mood b happy; mood c happy; big Multi-AZ'],
+        ['And why three zones, not two? Say you always need six servers. ^ With two zones, each must hold all six. Twelve in total. ^ With three zones, three each. Nine is enough. ^ Safer, and cheaper!', 'mood a ok', 'big 2 zones: 6 + 6 = 12', 'big 3 zones: 3 + 3 + 3 = 9', 'mood * happy; confetti'],
+      ], won: 'Piece three. Region is the island, zone is the building.' },
+    { t: 'Global, regional, zonal', piece: 'scope', set: 'g globe -4.8 -0.6 Global; r island 0 -0.6 Regional; z building 4.8 -0.6 Zonal', show: '*',
+      beats: [
+        ['Here is a table in pictures that solves many exam questions. If one zone fails, what fails with it?', 'big If one zone fails…'],
+        ['Zonal things die with their zone. ^ An EC2 server, a normal EBS disk, a subnet. ^ You must build the second one yourself.', 'pulse z', 'note z EC2, EBS, subnet', 'mood z dead; boom z; big Zonal: your job'],
+        ['Regional things survive, because AWS already spread them. ^ S3, DynamoDB, SQS, Lambda, load balancers.', 'pulse r; big Regional: AWS handles it', 'note r S3, DynamoDB, SQS, Lambda'],
+        ['And a few are global. ^ IAM, Route 53 and CloudFront.', 'pulse g; big Global: not affected', 'note g IAM, Route 53, CloudFront'],
+        ['A trap: bucket names look global, but the bucket lives in one Region. ^ And CloudFront is global, but its certificate must be in Northern Virginia, us-east-1. ^ Remember that one. It is asked again and again.', 'big Bucket: global name, one Region', 'big CloudFront certificate → us-east-1', 'mood g wow'],
+      ], won: 'Piece four. Zonal: you repair. Regional: AWS repairs.' },
+    { t: 'Closer to the user', piece: 'near', set: 'r island -5 0 Region; e cdn -1.7 -1.8 Edge location; l building.orange 1.6 -1.8 Local Zone; w tower 4.9 -1.8 Wavelength; o house 1.6 2.4 Outposts', show: 'r',
+      beats: [
+        ['How do you choose a Region? In this order. First the law: must the data stay in the country? ^ Then distance to your users. Then: does the service exist there? ^ And last, the price.', 'big 1. Compliance', 'big 2. Latency · 3. Services', 'big 4. Price'],
+        ['Sometimes the Region is too far away. ^ Hundreds of edge locations keep copies of content near the people. ^ A Local Zone puts real servers into a big city.', '', 'show e; good r>e copies; big Edge: CloudFront, Route 53', 'show l; big Local Zone: servers in your city'],
+        ['Wavelength sits inside the mobile phone network, for 5G. ^ And with Outposts, AWS brings its rack into your own building, for factories and strict data rules.', 'show w; big Wavelength: 5G', 'show o; send r>o #server; big Outposts: AWS in your building'],
+      ], won: 'Piece five. Region first, then come closer, only if you must.' },
+    { t: 'Whose job is it?', piece: 'share', set: 'a cloud -5.6 -2 AWS; y user -5.6 2.4 You; g grid 1.8 -0.4 6x4x1.9', show: 'g',
+      beats: [
+        ['Something goes wrong. Who is guilty? This is the shared responsibility model. ^ AWS protects the cloud itself: buildings, hardware, network. ^ You protect what you put into it.', 'row g 0 .purple Task, EC2, RDS, Lambda', 'show a; big AWS: security OF the cloud; row g 1 .orange Hardware, AWS, AWS, AWS', 'show y; big You: security IN the cloud; row g 5 .blue Data + access, You, You, You'],
+        ['And in between, the line moves. ^ On EC2, you patch the operating system. ^ On RDS and Lambda, AWS does.', '', 'row g 2 .orange OS patches, You, AWS, AWS; tint g 2,1 blue; big EC2: you patch the OS', 'pulse a'],
+        ['Database engine? On RDS, AWS patches it, and you choose the window. ^ Firewall rules are always yours.', 'row g 3 .orange DB patches, You, AWS, AWS; tint g 3,1 blue', 'row g 4 .blue Firewall rules, You, You, Policies'],
+        ['Three things are yours, always. Your data. Who may access it. And what you make public. ^ Most famous cloud leaks were not broken locks. Somebody left the door open.', 'big Always yours: data, access, what is public', 'mood y wow; big The door was open'],
+      ], won: 'Piece six. Of the cloud: AWS. In the cloud: you.' },
+    { t: 'The six pillars', piece: 'pillars', set: 'a piggy -5.6 -1.6 Cost; b umbrella -3.4 -1.6 Reliability; c gear -1.2 -1.6 Operations; d rocket 1.2 -1.6 Performance; e lock 3.4 -1.6 Security; f tree 5.6 -1.6 Sustainability; t bank 0 2.4 Your design', show: '', sky: 'dusk',
+      beats: [
+        ['How do you know that a design is good? AWS has a checklist, the Well-Architected Framework. ^ Six pillars. Remember them as C, R, O, P, S, S. Crops, with one more S.', 'show t', 'big C-R-O-P-S-S'],
+        ['Cost: do we pay for things we do not use? ^ Reliability: what happens when something fails? ^ Operational excellence: can we change it safely, and watch it?', 'show a; good a>t', 'show b; good b>t', 'show c; good c>t'],
+        ['Performance efficiency: is this the right tool? ^ Security: who can do what, and would we notice? ^ And sustainability: how little energy can we use?', 'show d; good d>t', 'show e; good e>t', 'show f; good f>t'],
+        ['Now a trick for interviews. ^ You have drawn your design, and there is silence. Walk through the six pillars, one sentence each. ^ You will sound like an architect, because that is how architects think.', '', 'big One sentence per pillar', 'crown t; mood * happy'],
+      ], won: 'Piece seven. Six questions that you can ask about any design.' },
+    { t: 'One API for everything', piece: 'use', set: 'c screen -5.4 -2 Console; l laptop -5.4 2.2 CLI; s doc -2.4 -2 SDK; f book -2.4 2.2 CloudFormation; a gateway 1.4 0 The AWS API; b bucket 5.2 -1.6 Services; t camera 5.2 2.2 CloudTrail', show: 'c a b',
+      beats: [
+        ['How do you give orders to AWS? You can click in the console. That is good for looking around. ^ You can type commands. Or call it from your code.', 'send c>a>b', 'show l s; send l>a; @.7 send s>a'],
+        ['And for everything that you will build more than once: write it down as code. ^ CloudFormation, CDK or Terraform. ^ Same file, same result, every time.', 'show f; pulse f', 'good f>a>b; big Infrastructure as code', 'mood f happy'],
+        ['Behind all of them is the same API. ^ IAM checks every call, ^ and CloudTrail writes it down. Keep that in mind, it is the red thread through all of AWS.', 'pulse a; big One API behind everything', 'glow a yellow; big IAM checks', 'show t; good a>t who, what, when; big CloudTrail records'],
+      ], won: 'Piece eight. Everything is an API call.' },
+  ],
+  finale: [
+    ['Look at the picture now. You rent instead of buying, ^ and grow and shrink as you like.', 'glow rent green; pulse rent', 'send rent>grow; glow grow green'],
+    ['Your app lives in a Region, spread over several zones. ^ You know which services survive a lost zone, ^ and where to go when users are far away.', 'send grow>region; glow region green', 'send region>scope; glow scope green', 'send scope>near; glow near green'],
+    ['You know what is your job, ^ you check your design with six questions, ^ and you order it all through one API.', 'glow share green; pulse share', 'send share>pillars; glow pillars green', 'send pillars>use; glow use green'],
+    ['A last sentence for the interview, when they ask about a whole Region going down. ^ Do not promise magic. Say: we are Multi-AZ, a Region failure takes us down for four hours, and the business accepted that, because the alternative costs double. ^ An honest number beats a big word.', '', 'big Say the time, the data loss, and the price', 'mood * happy; confetti'],
+  ],
+  outro: 'That is the ground on which all of AWS stands. Next: who is allowed to touch it.',
+};

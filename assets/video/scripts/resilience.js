@@ -1,0 +1,77 @@
+export default {
+  id: 'resilience', title: 'Resilience and disaster recovery', tag: 'Everything fails. Decide before, not after',
+  board: [['numbers', 'clock', 'RPO and RTO'], ['plans', 'steps', 'Four plans'], ['light', 'fire', 'Pilot or warm?'], ['copy', 'island', 'What copies what'], ['nines', 'scale', 'The nines'], ['retry', 'bell', 'Retry well'], ['pattern', 'umbrella', 'Patterns'], ['switch', 'pin', 'Switching over'], ['test', 'bug', 'Break it yourself']],
+  intro: [
+    ['Everything fails, all the time. That is not a sad sentence. It is the most useful sentence in our job.', ''],
+    ['Good design means: you decided before, what a failure may cost. Nine pieces, and no panic.', 'pulse numbers; @.6 pulse plans; @1.2 pulse retry; @1.8 pulse test'],
+  ],
+  chapters: [
+    { t: 'Two numbers', piece: 'numbers', set: 'g grid 0 -0.8 1x7x1.5 ; a camera -4.6 2.6 Last backup; b fire 0 2.6 Disaster; c medal 4.6 2.6 Online again', show: 'g',
+      beats: [
+        ['Look at a time line. In the middle, a disaster. ^ Before that, there was your last backup. Everything since then is lost. ^ This time is the RPO. How much data may we lose?', 'show b; tint g 0,3 red; boom b', 'show a; tint g 0,0 green', 'tint g 0,1 orange; tint g 0,2 orange; big RPO: how much DATA may we lose?'],
+        ['And after the disaster, it takes a while, until you are back. ^ That is the RTO. How long may we be down?', 'show c; tint g 0,6 green', 'tint g 0,4 yellow; tint g 0,5 yellow; big RTO: how much TIME may we be down?'],
+        ['P for the past. T for the time after. ^ In an interview, ask for these two numbers, before you draw a single box. ^ This question alone earns points.', 'big RPO: past · RTO: time to repair', '', 'big Ask first, draw later; mood * happy'],
+      ], won: 'Piece one. RPO looks back, RTO looks forward.' },
+    { t: 'Four plans', piece: 'plans', set: 'a bucket -5.4 -0.8 Backup + restore; b fire -1.8 -0.8 Pilot light; c server.yellow 1.8 -0.8 Warm standby; d rocket 5.4 -0.8 Active/active; p bars 0 3.4 4 Price', show: 'p',
+      beats: [
+        ['There are four plans for a second Region. From cheap and slow, to expensive and fast. ^ Backup and restore. Only copies of the data. Hours, until you are back.', 'names p 1, 2, 3, 4; bars p 0.2 0.2 0.2 0.2', 'show a; bars p 1 0.2 0.2 0.2; barcolor p 0 green; note a hours'],
+        ['Pilot light. The data is live, but the servers are switched off. ^ Tens of minutes.', 'show b; bars p 1 3 0.2 0.2; barcolor p 1 teal', 'note b tens of minutes'],
+        ['Warm standby. A small, but working copy. It only has to grow. ^ Minutes.', 'show c; bars p 1 3 6 0.2; barcolor p 2 orange', 'note c minutes'],
+        ['Active active. Both Regions work, all the time. ^ Nearly zero. And nearly double the price.', 'show d; bars p 1 3 6 10; barcolor p 3 red', 'note d ~0'],
+        ['The right plan is not the best one. ^ It is the cheapest one that still keeps your two numbers.', '', 'big The cheapest plan that meets RPO and RTO; mood * happy'],
+      ], won: 'Piece two. Four plans, from a cold copy to a twin.' },
+    { t: 'Pilot light or warm standby?', piece: 'light', set: 'u user -5.4 0 A request; p server.gray -0.4 -2 Pilot light; w server.yellow -0.4 2.4 Warm standby; d db 4.6 0 Live data', show: 'u p w d', sky: 'dusk',
+      beats: [
+        ['These two are mixed up all the time. There is one simple test. ^ Send a request to the second Region, right now. ^ The pilot light cannot answer. Its servers are off.', '', 'mood p sleep', 'bad u>p; big Pilot light: cannot answer yet'],
+        ['The warm standby can. ^ Slowly, perhaps, because it is small. But it answers.', 'good u>w; mood w happy', 'big Warm standby: answers now, but small'],
+        ['Both have the data ready. ^ So the difference is only this: are the servers running?', 'good d>p; good d>w', 'big Data live in both. Servers: off / on'],
+      ], won: 'Piece three. Can it answer now? Then it is warm.' },
+    { t: 'Who copies what?', piece: 'copy', set: 'a island -5.4 0 Region 1; s bucket -1.8 -2.4 S3; r star 1.8 -1.6 Aurora; n db.orange -1.8 1.8 DynamoDB; e server 1.8 2.8 Servers; b island 5.6 0 Region 2', show: 'a b',
+      beats: [
+        ['Each service has its own way to the other Region. S3: cross-region replication. ^ Aurora: the global database, less than a second behind. ^ DynamoDB: global tables.', 'show s; good a>s>b', 'show r; good a>r>b', 'show n; good a>n>b'],
+        ['And whole servers, even from your own building? ^ Elastic disaster recovery copies their disks, all the time. Seconds of data, minutes of time.', 'show e', 'good a>e>b; big Elastic Disaster Recovery (DRS)'],
+        ['Now the things that everybody forgets. ^ Container images. Secrets. Encryption keys. ^ And quotas! The second Region may start only five servers, because nobody ever asked for more.', 'mood b wow', 'big Images · secrets · KMS keys', 'big Quotas in the second Region!; mood b sad'],
+      ], won: 'Piece four. Data, images, secrets, keys, quotas.' },
+    { t: 'Counting nines', piece: 'nines', set: 'a server -5 -1.6 99%; b server 0 -1.6 99%; c server 5 -1.6 99%; d server.green -2 2.4 99%; e server.green 2 2.4 99%', show: '',
+      beats: [
+        ['Ninety-nine percent sounds good. ^ It is more than three days a year, in the dark.', '', 'big 99% = 3.65 days down per year'],
+        ['Three services in a row, each with ninety-nine. All must work. ^ So you multiply. It gets worse: ninety-seven.', 'show a b c; good a>b>c', 'big In a row: 0.99³ = 97%; mood c sad'],
+        ['Now two of them, side by side. Only one must work. ^ Both fail together only once in ten thousand. ^ Ninety-nine point ninety-nine. From two mediocre servers!', 'show d e', 'mood d dead; mood e happy', 'mood d ok; big Side by side: 99.99%; confetti'],
+        ['So: fewer things in a row, more things side by side. ^ And four nines still mean fifty-three minutes a year.', 'big Fewer in a row, more side by side', 'big 99.99% = 53 minutes per year'],
+      ], won: 'Piece five. In a row it gets worse, side by side it gets better.' },
+    { t: 'How to try again', piece: 'retry', sky: 'storm', set: 'u crowd -4.8 0 1,000 clients; s server 1.6 0 Service; b bars 5.6 0 3 Waiting time', show: 'u s',
+      beats: [
+        ['A service hiccups for one second. A thousand clients see an error. ^ All of them try again, at the same moment. ^ And again. They do not help it. They kick it, while it is on the floor.', 'mood s sad; bad u>s', 'flood u>s 24', 'mood s dead; boom s; flood u>s 24; big Retry storm'],
+        ['Better: wait. One second, then two, then four. That is exponential backoff. ^ But a thousand clients that all wait exactly two seconds? ^ They come back together again.', 'show b; bars b 2 4 8; big Backoff: 1 s, 2 s, 4 s', 'mood s ok', 'flood u>s 20; mood s sad'],
+        ['So add a bit of chance. That is jitter. ^ Now they come one by one, ^ and the service can stand up again.', 'big + jitter = random waiting', 'send u>s; @.5 send u>s; @1.1 send u>s; @1.4 send u>s', 'mood s happy; sky day'],
+        ['Always set a timeout, as well. ^ And only a few tries. Then give up politely.', 'big Timeout: never wait forever', 'big A few tries, then stop'],
+      ], won: 'Piece six. Later, random, and only a few times.' },
+    { t: 'Six umbrellas', piece: 'pattern', set: 'a plug -5.4 -1.8 Circuit breaker; b box -1.8 -1.8 Cells; c door 1.8 -1.8 Load shedding; d shop 5.4 -1.8 Degradation; e server 0 2.6 Static stability', show: '',
+      beats: [
+        ['Circuit breaker: after many errors, stop calling for a while. Like the fuse in your house. ^ Cells: divide your users into groups. If one group has a problem, the other ninety-five percent feel nothing.', 'show a; big Circuit breaker', 'show b; big Cells: small damage'],
+        ['Load shedding: a full club closes its door, ^ so that the people inside can still breathe.', 'show c', 'big Refuse some, serve the rest well'],
+        ['Graceful degradation: the recommendations are broken? ^ Then the shop sells without recommendations.', 'show d', 'big Without the extra, still useful; mood d happy'],
+        ['And static stability: enough servers are already running, before a zone fails. ^ Because in the bad moment, everybody wants new servers. Not only you.', 'show e; big Static stability', 'mood e happy; big Do not depend on starting new servers'],
+      ], won: 'Piece seven. Small damage, and a shop that still sells.' },
+    { t: 'Switching over', piece: 'switch', set: 'u crowd -5.6 0 Users; r pin -1.8 0 Route 53, ARC; a island 3.4 -2 Region 1; b island 3.4 2.4 Region 2; p user.blue 6.4 0.2 A person', show: 'u r a b',
+      beats: [
+        ['Region one is gone. You open the console, to change the DNS record. ^ But the console does not work either! ^ The control plane, the part that changes things, fails more often than the part that simply runs.', 'mood a dead; boom a; bad u>r>a', 'mood r wow; big Control plane down', 'big Data plane: keeps running'],
+        ['So prepare everything before. Health checks, that switch by themselves. ^ Or the Application Recovery Controller, a big, reliable switch. It can also move traffic out of one sick zone.', 'good u>r>b; mood r happy', 'big ARC: a reliable switch, zonal shift'],
+        ['Automatic, or by hand? For a zone, automatic. ^ For a whole Region, usually a person decides, and a script does the rest. ^ A false alarm could split your data into two truths.', 'big Zone: automatic', 'show p; good p>r; big Region: a person decides', 'big Fear: two truths (split brain)'],
+        ['And then plan the way back. ^ Most teams forget it.', 'mood a ok', 'good b>a; big Plan the failback, too'],
+      ], won: 'Piece eight. Prepare the switch, let a person press it.' },
+    { t: 'Break it yourself', piece: 'test', sky: 'mint', set: 'b bug -4.8 0 FIS; s server 0 -1.6 Server 1; t server 0 2.4 Server 2; m medal 5 0 Proof', show: 's t',
+      beats: [
+        ['Do you need backups, if you have Multi-AZ, and copies in three Regions? ^ Yes! Somebody deletes a table, ^ and it is deleted in three Regions, in one second. Perfectly.', '', 'big Copies ≠ backups', 'mood s dead; mood t dead; boom s; boom t; big Mistakes are copied perfectly'],
+        ['Now the last step: do not hope, test. The fault injection service breaks things on purpose. ^ On a Tuesday, at ten in the morning, when all are awake, and have had coffee.', 'mood * ok; show b; big Fault Injection Service', 'bad b>s; mood s dead; mood t happy'],
+        ['Did it work? Then you have proof. ^ It did not work? Even better. Now you know it, before your customers do.', 'show m; good t>m', 'mood * happy; big Find it before your customers do'],
+      ], won: 'Piece nine. Break it on a Tuesday.' },
+  ],
+  finale: [
+    ['A real case. Four hours of downtime are okay, one hour of data. And it must be cheap. ^ You heard the two numbers. ^ So: backup and restore. Hourly copies, and everything as code.', 'glow numbers green; pulse numbers', 'send numbers>plans; glow plans green', 'big RTO 4 h, RPO 1 h → backup + restore'],
+    ['Is the big database restored in under four hours? You try it. ^ No? Then the pilot light. ^ And you know what must be copied.', 'big Test the restore time', 'big ; send plans>light; glow light green', 'send light>copy; glow copy green'],
+    ['Every day, you count nines, ^ try again politely, ^ and carry an umbrella.', 'glow nines green; pulse nines', 'glow retry green; pulse retry', 'glow pattern green; pulse pattern'],
+    ['The switch is ready, and tested. ^ And when they ask: would you build active active? Say: only if the business really needs it. The hard part is not the servers, it is the data, written in two places. ^ For most companies, Multi-AZ, and a tested warm standby, is the better deal.', 'glow switch green; glow test green; pulse switch; pulse test', 'big Active/active: the hard part is data', 'big Multi-AZ + tested standby; mood * happy; confetti'],
+  ],
+  outro: 'Everything fails. But not everything has to hurt.',
+};

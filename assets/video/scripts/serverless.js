@@ -1,0 +1,82 @@
+export default {
+  id: 'serverless', title: 'Lambda, API Gateway and Step Functions', tag: 'Code that wakes up, works, and disappears',
+  board: [['idea', 'lambda', 'Lambda'], ['cold', 'ice', 'Cold starts'], ['conc', 'crowd', 'Concurrency'], ['limits', 'scale', 'Limits'], ['invoke', 'bell', 'Three calls'], ['vpc', 'house', 'Lambda in a VPC'], ['api', 'gateway', 'API Gateway'], ['twice', 'ticket', 'Idempotent'], ['steps', 'steps', 'Step Functions'], ['when', 'search', 'When not?']],
+  intro: [
+    ['Serverless is a funny word. Of course there are servers. But they are somebody else’s problem.', ''],
+    ['You write a function. It sleeps, and costs nothing. Something happens, and it wakes up. Ten pieces.', 'pulse idea; @.6 pulse cold; @1.2 pulse api; @1.8 pulse steps'],
+  ],
+  chapters: [
+    { t: 'Wake up, work, sleep', piece: 'idea', set: 'b bucket -5.4 -2.2 New file; g gateway -2.9 0 HTTP request; c clock -5.4 2.6 Every night; l lambda 0.6 0.4 Your function; d db 5.2 0.4 DynamoDB', show: 'l',
+      beats: [
+        ['This is Lambda. You give it a small function, and then it sleeps. ^ Price while sleeping: zero.', 'mood l sleep', 'big $0'],
+        ['An event wakes it up. A new file. ^ A web request. ^ Or a clock.', 'show b; good b>l; mood l wow', 'show g; good g>l', 'show c; good c>l'],
+        ['It does its work, and saves the result somewhere else. ^ It is paid per millisecond, ^ and falls asleep again.', 'show d; mood l happy; good l>d', 'big Pay per millisecond', 'mood l sleep'],
+        ['A thousand events come at once? ^ Then AWS starts a thousand copies. ^ You did nothing.', '', 'flood b>l 12; flood g>l 12; mood l wow; size l 1.4', 'mood l happy; size l 1; big It scales by itself'],
+      ], won: 'Piece one. An event, a function, a result.' },
+    { t: 'The cold start', piece: 'cold', sky: 'dusk', set: 'u user -5.4 0 User; a lambda.blue 0 -2 New environment; b lambda 0 2.4 Warm environment; t bars 5 0 2 Waiting time', show: 'u',
+      beats: [
+        ['The first request in the morning. Nobody is awake. ^ AWS must prepare an environment, load your code, and start it. ^ That is a cold start. It can take from a tenth of a second to a few seconds.', '', 'show a; mood a sleep; slow u>a', 'show t; names t cold, warm; bars t 9 0.6; barcolor t 0 red; barcolor t 1 green; big Cold start'],
+        ['The next request finds the same environment, still warm. ^ Now it is fast.', 'show b; good u>b', 'mood b happy; mood u happy'],
+        ['So put slow things, like opening a connection, outside the handler. ^ They run once, and all later calls can use them.', 'big Connections: outside the handler', 'pulse b'],
+        ['And if users must never wait? ^ Provisioned concurrency keeps some environments warm, for money. ^ SnapStart wakes it up from a photo. And a smaller package always helps.', 'big Provisioned concurrency: always warm', 'crown b', 'big SnapStart: wake up from a snapshot'],
+      ], won: 'Piece two. Cold is slow, warm is fast, and warm can be bought.' },
+    { t: 'How many at once?', piece: 'conc', set: 'r crowd -5.2 0 300 requests/s; a lambda 0 -0.6 Function A; b lambda.teal 2.6 2.8 Function B; g scale 5 0 1,000 per Region', show: 'r a',
+      beats: [
+        ['How many copies run at the same time? A simple formula. ^ Requests per second, times duration. ^ Three hundred requests, each {0.4|zero point four} seconds, are a hundred and twenty copies.', 'big Concurrency = requests/s × duration', 'flood r>a 14', 'big 300 × 0.4 s = 120'],
+        ['All functions of a Region share one pot: one thousand, by default. ^ Now function A goes wild, and takes them all. ^ Function B, the payment, gets nothing.', 'show g; note g shared by all', 'mood a angry; note a takes 1,000', 'show b; mood b sad; bad r>b; big Throttled'],
+        ['Reserved concurrency fixes that. Function A may have two hundred, and not one more. ^ It is a limit, and also a guarantee. ^ And zero means: switched off. That is your emergency button.', 'size a 1; note a max. 200; mood a ok; good r>b; mood b happy', 'big Reserved = limit AND guarantee', 'big Reserved 0 = OFF; mood a sleep'],
+        ['Do not mix them up. Reserved is a fence. ^ Provisioned is a heater.', 'big Reserved: a fence', 'big Provisioned: a heater'],
+      ], won: 'Piece three. Rate times time. And a fence around the wild ones.' },
+    { t: 'The limits', piece: 'limits', set: 'c clock -5.4 -0.6 Time; m brain -1.8 -0.6 Memory; p box 1.8 -0.6 Package; r mail 5.4 -0.6 Payload', show: '',
+      beats: [
+        ['Four limits to know. Time: since 2026, a function may run for thirty minutes. ^ But for ten years it was fifteen, and most exam questions still say so. ^ A job of twenty minutes? In the exam, choose Fargate or Batch.', 'show c; note c 30 min, was 15', 'big Exam: often still 15 minutes', 'big "20-minute job" → Fargate or Batch'],
+        ['Memory: up to ten gigabytes. And here is a nice trick. ^ More memory also brings more CPU. ^ So double memory can mean half the time, for the same price.', 'show m; note m 128 MB – 10 GB', 'size m 1.3; big More memory = more CPU', 'big 2× memory, ½ time = same price; mood m happy'],
+        ['The package: 250 megabytes unzipped, or a container image of ten gigabytes. ^ And the payload: six megabytes. ^ Bigger? Put the file in S3, and send only the link.', 'show p; note p 250 MB, image 10 GB', 'show r; note r 6 MB', 'big Bigger → S3 + link'],
+      ], won: 'Piece four. Time, memory, package, payload.' },
+    { t: 'Three ways to call', piece: 'invoke', set: 'g gateway -5 -2.2 API Gateway; b bucket -2.6 0.4 S3, SNS, EventBridge; q queue -5 3 SQS, Kinesis; l lambda 1.6 0.6 Lambda; d trash 5.4 0.6 Dead-letter queue', show: 'l',
+      beats: [
+        ['What happens if your function fails? It depends on who called. ^ Synchronous: the caller waits, and sees the error itself. The caller must try again.', '', 'show g; send g>l; @1 bad l>g error; big Synchronous: the caller sees it'],
+        ['Asynchronous: S3 rings, and walks away. ^ Lambda tries two more times. ^ After that, the event goes to a dead-letter queue. If you made one! Otherwise it is lost.', 'show b; send b>l', 'bad b>l; @.8 bad b>l; big + 2 more tries', 'show d; send l>d; mood d wow; big …then the DLQ'],
+        ['And the third kind: Lambda itself picks up messages, from a queue or a stream. ^ In a queue, a bad message comes back later. ^ In a stream, one bad record blocks the whole line behind it.', 'show q; good q>l; big Lambda polls', 'bad l>q; big Queue: it comes back', 'mood q angry; big Stream: it blocks the shard'],
+      ], won: 'Piece five. Wait, ring, or pick up. Each one fails in its own way.' },
+    { t: 'Lambda in your VPC', piece: 'vpc', set: 'l lambda -4.8 0 Lambda; d db 0 -2.2 Private database; w globe 5 0 Internet; n gateway.teal 0 2.4 NAT gateway', show: 'l d w',
+      beats: [
+        ['Normally, a function can reach the internet. But it cannot see your private database. ^', 'good l>w; bad l>d', ''],
+        ['So you put it into the VPC. ^ Now it reaches the database. ^ And suddenly, the internet is gone!', 'big Lambda in the VPC', 'good l>d', 'bad l>w; mood l sad; mood l wow'],
+        ['Even in a public subnet, because a function gets no public address. ^ It needs a private subnet, and a NAT gateway. ^ Or, for AWS services, an endpoint.', 'big No public IP, even in a public subnet', 'show n; good l>n>w; mood l happy', 'big S3, DynamoDB → gateway endpoint'],
+      ], won: 'Piece six. In the VPC, it wins a database and loses the internet.' },
+    { t: 'The front door', piece: 'api', set: 'u phone -5.6 0 App; g gateway -1.6 0 API Gateway; l lambda 2.4 -1.8 Lambda; q queue 2.4 2.4 SQS; w worker 6 2.4 Worker', show: 'u g l',
+      beats: [
+        ['API Gateway gives your functions a web address. It checks who you are, limits the speed, and passes you on. ^ There are two sizes for HTTP. The REST API has everything: API keys, caching, WAF, private access. ^ The HTTP API is simple, and about seventy percent cheaper.', 'good u>g>l', 'big REST API: all features, ~$3.50 / million', 'big HTTP API: simple, ~$1.00 / million'],
+        ['For a chat, there is a third one, WebSocket. ^ And if somebody asks too quickly, the answer is {429|four two nine}: too many requests.', 'big WebSocket API: chat, live updates', 'flood u>g 18; mood g angry; big 429 Too Many Requests'],
+        ['Now a trap. After twenty-nine seconds, the gateway gives up. But your report takes ten minutes! ^ So answer at once: {202|two oh two}, I got it, here is your number. ^ The work goes into a queue, and a worker does it. ^ Later, the app asks for the result.', 'mood g ok; slow g>l; big Default timeout: 29 s', 'good g>u 202 #ticket; mood u happy', 'show q w; send g>q; @.8 send q>w', 'big Accept → work later → fetch the result'],
+      ], won: 'Piece seven. A door with a guard, and a clock of twenty-nine seconds.' },
+    { t: 'Twice is once', piece: 'twice', set: 'q queue -5.2 0 Order 42; l lambda 0 0 Charge the card; d db.orange 5 -1.6 Seen IDs; u user 5 2.6 Mia', show: 'q l u',
+      beats: [
+        ['Queues and events promise: at least once. ^ So sometimes, twice. ^ And Mia pays two times for one pair of shoes.', '', 'send q>l 42; @.6 send q>l 42', 'send l>u #coin; @.5 send l>u #coin; mood u angry; big Paid twice!'],
+        ['The cure has a difficult name: idempotent. Doing it twice is the same as doing it once. ^ Before the work, write the order number into DynamoDB, but only if it does not exist yet.', 'big Idempotent', 'show d; good l>d 42, if new'],
+        ['The second time, the write fails. ^ So the function knows: already done. It gives back the old result. ^ Mia pays once.', 'send q>l 42; bad l>d 42', 'big Already done → same answer', 'mood u happy'],
+        ['Say it like this in an interview. Exactly-once delivery does not really exist. ^ But at-least-once, plus idempotent, is as good as once.', '', 'big At least once + idempotent = once'],
+      ], won: 'Piece eight. Expect everything twice.' },
+    { t: 'The conductor', piece: 'steps', sky: 'mint', set: 's steps -5 0 Step Functions; f rocket -1.4 -1.6 Flight; h house 2 -1.6 Hotel; p coin 5.4 -1.6 Payment; x trash 2 2.8 Cancel', show: 's f h p',
+      beats: [
+        ['A trip has three steps. Book the flight, book the hotel, pay. ^ Do not let functions call functions. Nobody would know where you are. ^ Step Functions is the conductor. It knows each step, repeats it, and waits.', '', 'big No chains of Lambdas', 'good s>f; @.7 good s>h; @1.4 good s>p'],
+        ['The payment fails. ^ Now the conductor goes backwards. Cancel the hotel, cancel the flight. ^ This is called a saga. You undo, step by step.', 'mood p dead; boom p; mood f happy; mood h happy', 'show x; bad h>x; @.8 bad f>x; mood h sleep; mood f sleep', 'big Saga = undo in reverse order'],
+        ['Two kinds. Standard can run for one year, and each step runs exactly once. For orders, and for people who must approve something. ^ Express: five minutes, very cheap, for millions of small events.', 'mood * ok; big Standard: ≤ 1 year, exactly once', 'big Express: ≤ 5 minutes, millions of events'],
+        ['Inside one process, take a conductor. ^ Between different teams, let events fly, with EventBridge. ^ Orchestration, and choreography.', 'big One process → Step Functions', 'big Between teams → EventBridge', 'mood * happy'],
+      ], won: 'Piece nine. A conductor who can also play backwards.' },
+    { t: 'When not to use it', piece: 'when', set: 'l lambda -3.8 0 Lambda; f ship 3.8 0 Fargate; b bars 0 3.4 2 Price at steady load', show: 'l f',
+      beats: [
+        ['A strong candidate also knows when Lambda is wrong. ^ Steady load, all day and night? Then a small container is often several times cheaper.', '', 'show b; names b Lambda, Fargate; bars b 9 2.5; barcolor b 0 red; barcolor b 1 green; big Steady 24/7 → containers'],
+        ['Very low, constant latency. Long connections. Special hardware. ^ More than ten gigabytes of memory. ^ In all these cases: containers, or EC2.', 'big Constant latency, long connections, GPU', 'big > 10 GB of memory', 'mood f happy; crown f'],
+        ['But uneven load, small teams, glue between services? ^ There, Lambda is hard to beat.', 'uncrown f', 'crown l; mood l happy; big Uneven, event-driven → Lambda'],
+      ], won: 'Piece ten. Uneven: Lambda. Steady: containers.' },
+  ],
+  finale: [
+    ['One request through the whole picture. It arrives at the front door, ^ wakes up a function, ^ hopefully a warm one,', 'glow api green; pulse api', 'send api>idea; glow idea green', 'send idea>cold; glow cold green'],
+    ['one of many copies, ^ inside its limits. ^ You know what happens when it fails, ^ and where it may go.', 'send cold>conc; glow conc green', 'send conc>limits; glow limits green', 'send limits>invoke; glow invoke green', 'send invoke>vpc; glow vpc green'],
+    ['Twice is as good as once. ^ A conductor leads the long story, ^ and you know when a container is better.', 'glow twice green; pulse twice', 'send twice>steps; glow steps green', 'send steps>when; glow when green'],
+    ['The interview answer in one breath. ^ Accept the request quickly, put the work into a queue, make the worker idempotent, send failures to a dead-letter queue, and limit concurrency, to protect the database. ^ Five ideas. Together, they are a professional serverless design.', '', 'big Accept · queue · idempotent · DLQ · limit', 'mood * happy; confetti'],
+  ],
+  outro: 'Small functions, big systems. Next, we pack bigger things into containers.',
+};

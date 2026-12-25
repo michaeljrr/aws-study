@@ -1,0 +1,77 @@
+export default {
+  id: 'edge', title: 'DNS, CDN and the edge', tag: 'How users find you, fast and safely',
+  board: [['dns', 'book', 'Route 53'], ['alias', 'pin', 'Alias or CNAME'], ['routing', 'lb', 'Routing policies'], ['cdn', 'cdn', 'CloudFront'], ['private', 'key', 'Private content'], ['fresh', 'clock', 'Old and fresh'], ['code', 'lambda', 'Code at the edge'], ['ga', 'rocket', 'Global Accelerator'], ['guard', 'shield', 'WAF and Shield']],
+  intro: [
+    ['You type an address, and press enter. Half a second later, there is a page. What happened in between?', ''],
+    ['It is one of the most famous interview questions of all. Let us build the answer from nine pieces.', 'pulse dns; @.5 pulse cdn; @1 pulse guard'],
+  ],
+  chapters: [
+    { t: 'The phone book', piece: 'dns', set: 'u user -5.2 0 You; r server.gray -1.8 0 Resolver; d book 1.8 0 Route 53; s server 5.4 0 shop.com', show: 'u s',
+      beats: [
+        ['Computers do not know names. They know numbers. ^ So your computer asks a resolver, and the resolver asks Route 53, ^ which holds the phone book for your domain.', '', 'show r; send u>r shop.com?', 'show d; send r>d shop.com?'],
+        ['The answer comes back: this address. ^ The resolver remembers it for a while. That time is the TTL. ^ And now you can go there.', 'good d>r>u 1.2.3.4', 'note r keeps it: TTL 60 s', 'good u>s; mood u happy'],
+        ['Route 53 has three jobs. It sells domains. It answers questions. ^ And it checks whether your servers are healthy. ^ A private hosted zone does the same, but only inside your VPCs.', 'big Register · answer', 'send d>s ping; @.9 good s>d OK; big + health checks', 'big Private hosted zone: only for your VPCs'],
+      ], won: 'Piece one. Names become numbers.' },
+    { t: 'The naked domain trap', piece: 'alias', set: 'w pin -5 -1.6 www.shop.com; n pin.blue -5 2.4 shop.com; a lb 3.6 0 Load balancer', show: '*',
+      beats: [
+        ['Your load balancer has a long, ugly name. So you point www to it, with a CNAME. A name for a name. ^ Works.', '', 'good w>a CNAME'],
+        ['Now the same for shop.com, without the www. ^ Not allowed! ^ DNS forbids a CNAME at the root of a domain.', '', 'bad n>a CNAME; mood n sad; big No CNAME at the root', 'shake'],
+        ['AWS has its own solution: the alias record. ^ It works at the root, it is free, ^ and it follows the load balancer when its addresses change. ^ In the exam, alias is nearly always the right word.', 'good n>a Alias; mood n happy; big Alias record', 'big Works at the root, free', 'pulse a', 'big Alias → ALB, CloudFront, S3 website'],
+      ], won: 'Piece two. At the root: alias.' },
+    { t: 'Who gets which answer?', piece: 'routing', set: 'd book -5 0 Route 53; a island 0 -1.8 Singapore; b island 5 -1.8 Frankfurt; u user 2.5 3 User in France', show: '*',
+      beats: [
+        ['The phone book can be clever. It can give different people different answers. ^ Weighted: ten percent to the new version, ninety to the old one.', '', 'big Weighted: 90% / 10%; good d>a 90%; @.4 send d>b 10%'],
+        ['Failover: the first Region, and if it is sick, the second. ^ A health check decides.', 'big Failover; good d>a', 'mood a dead; boom a; good d>b; mood b happy'],
+        ['Now the trap. Latency is not geolocation! ^ Latency asks: where is the fastest answer for this user? ^ Geolocation asks: in which country is this user? For laws and languages.', 'mood a ok; big Latency ≠ geolocation', 'good u>b 20 ms; big Latency: the fastest', 'say u Bonjour!; big Geolocation: the country'],
+        ['And with geolocation, always add a default. ^ A visitor from a country that is not on your list gets no answer at all.', 'big Geolocation needs a default', 'mood u sad; bad u>d'],
+        ['One more. Multivalue gives up to eight healthy addresses. ^ It is nice, but it is not a load balancer.', 'mood u ok; big Multivalue: up to 8 healthy answers', 'big …but not a load balancer'],
+      ], won: 'Piece three. Weighted, failover, latency, geolocation. Know which question each one answers.' },
+    { t: 'Copies near everybody', piece: 'cdn', sky: 'mint', set: 'u user -5.4 -1.6 First visitor; v user.blue -5.4 2.4 Second visitor; e cdn -1 0 Edge, Singapore; o bucket 5.2 0 Origin, Virginia', show: 'u e o',
+      beats: [
+        ['Your files are in Virginia, and your visitor is in Singapore. The light itself needs time for that way. ^ So CloudFront keeps copies at the edge, hundreds of places near people.', 'slow u>o', 'pulse e; big CloudFront = copies near people'],
+        ['The first visitor asks. ^ The edge does not have it yet. A miss. It fetches the file from the origin, ^ and keeps a copy.', 'send u>e logo.png?', 'say e Miss!; send e>o>e #photo', 'good e>u #photo; note e logo.png'],
+        ['The second visitor asks for the same. ^ A hit! A few milliseconds, and the origin did not even notice.', 'show v; send v>e logo.png?', 'good e>v #photo; mood v happy; mood o sleep; big Hit!'],
+        ['It even helps for things that nobody can cache. ^ The connection ends at the edge, close to you, and then rides on the private network of AWS.', '', 'link e-o green; good v>e>o checkout; big Also faster without a cache'],
+      ], won: 'Piece four. Miss once, then hit a thousand times.' },
+    { t: 'Private content', piece: 'private', set: 'u user -5.4 0 User; c cdn -1 0 CloudFront; b bucket 4.6 0 Private bucket; k ticket -1 3.4 Signed cookie', show: 'u c b',
+      beats: [
+        ['Your files should come only through CloudFront. Nobody may go to the bucket directly. ^ So the bucket stays private, ^ and trusts exactly one distribution. This is Origin Access Control, OAC.', 'bad u>b', 'glow b yellow; note b no public access', 'good u>c>b; big OAC: only my CloudFront'],
+        ['The older version is called OAI. If you see both in an answer, ^ take OAC.', 'big OAI (old)', 'big OAC (now)'],
+        ['And if the customer has paid for the film? ^ For one file, a signed URL. ^ For many files, a signed cookie.', 'show k', 'good k>u; big Signed URL = one file', 'big Signed cookie = many files; mood u happy'],
+        ['Remember the certificate. For CloudFront, it must be in us-east-1. ^ If it is not in the list, that is the reason.', 'big Certificate → us-east-1', 'mood c wow'],
+      ], won: 'Piece five. A private bucket, one trusted door, and signed tickets.' },
+    { t: 'Old and fresh', piece: 'fresh', set: 'e cdn -4.4 0 Edge; o bucket 4.4 0 Origin; n doc 0 3 app.4f3a.js', show: 'e o',
+      beats: [
+        ['You publish a new version, and the users still see the old one. Why? ^ The copy at the edge is still valid. Its TTL has not run out.', 'note o version 2; note e version 1', 'mood e sleep; big TTL not over yet'],
+        ['You can delete the copies. That is an invalidation. ^ But the better way: put the version into the file name. ^ A new name is a new file, so nobody can have an old copy.', 'send o>e delete!; @1 note e empty; mood e ok', 'show n; big Version in the file name', 'good o>e #doc; note e new name = fresh; mood e happy'],
+        ['Now a scary one. A user logs in, and sees the account of somebody else. ^ A personal page was cached! ^ Send cache-control private, or make the cookie part of the cache key.', 'sky storm; mood e wow; big Somebody else’s page?!', 'note e Anna’s account', 'sky day; big Cache-Control: private; note e '],
+        ['And if your hit ratio is terrible? ^ Then the cache key is too big. If every cookie counts, every visitor gets their own copy.', 'big Hit ratio 5%?', 'big Smaller cache key = more hits; mood e happy'],
+      ], won: 'Piece six. New name, new file. And never cache what is personal.' },
+    { t: 'Code at the edge', piece: 'code', set: 'f lambda.yellow -3.6 0 CloudFront Functions; l lambda 3.6 0 Lambda@Edge', show: '*',
+      beats: [
+        ['You can run small programs at the edge. There are two sizes. ^ CloudFront Functions: under one millisecond. Change a header, redirect, check a token. ^ Very cheap, millions per second.', '', 'pulse f; note f < 1 ms, JavaScript; big Tiny and very fast', 'mood f happy'],
+        ['Lambda at Edge: up to thirty seconds. ^ It can read the body, resize a picture, or ask a database.', 'pulse l; note l up to 30 s, Node or Python', 'big Bigger jobs, network calls; mood l happy'],
+        ['So the rule is simple. Only touch the headers? Functions. ^ Need to call somebody? Lambda at Edge.', 'glow f green', 'glow f off; glow l green'],
+      ], won: 'Piece seven. Tiny things in Functions, bigger things in Lambda at Edge.' },
+    { t: 'The express lane', piece: 'ga', set: 'p phone -5.4 0 Game player; g rocket -1 0 Global Accelerator; a island 4.6 -1.8 Region 1; b island 4.6 2.4 Region 2', show: '*',
+      beats: [
+        ['A game does not download files. It sends tiny packets, all the time. A cache cannot help. ^ Global Accelerator gives you two fixed addresses for the whole world. ^ The packets enter AWS at the nearest edge, and take the express lane.', 'send p>a; mood p sad', 'big 2 static anycast IPs', 'good p>g>a; mood p happy'],
+        ['A Region fails? It moves the users in seconds, ^ without waiting for DNS caches.', 'mood a dead; boom a; good p>g>b', 'big Failover without DNS'],
+        ['So, CloudFront or Global Accelerator? ^ Content over HTTP: CloudFront. ^ TCP, UDP, games, voice, or fixed IPs: Global Accelerator.', 'mood a ok; big ', 'big CloudFront: caches HTTP content', 'big Global Accelerator: no cache, TCP + UDP, fixed IPs'],
+      ], won: 'Piece eight. One caches, the other one races.' },
+    { t: 'The guards at the gate', piece: 'guard', sky: 'dusk', set: 'b bug -5.6 0 Attackers; s shield -2 0 Shield; w wall 1.6 0 WAF; a lb 5.2 0 Your app', show: '*',
+      beats: [
+        ['Not every visitor is nice. A flood of packets comes in. ^ Shield Standard stops floods at the network level. It is free, and always on.', 'flood b>s 20', 'bad b>s; big Shield Standard: free, always on; mood s happy'],
+        ['Then a clever one: a normal web request, with SQL code in it. ^ WAF reads the request, and throws it out. ^ It also limits how often one address may ask, and it blocks countries and bots.', 'send b>s>w DROP TABLE', 'bad b>s>w; big WAF: reads HTTP (layer 7)', 'big Rate limits, countries, bots'],
+        ['WAF sits on CloudFront, on an application load balancer, or on API Gateway. ^ But never on a network load balancer. Exam trap!', 'pulse w; big CloudFront, ALB, API Gateway', 'big Not on an NLB'],
+        ['One hole remains. If people know the address of your load balancer, they walk around WAF. ^ So the origin accepts only CloudFront. ^ A VPC origin makes it completely private.', 'bad b>a; mood a sad', 'glow a yellow', 'big VPC origin: no way around; mood a happy; mood b sad'],
+      ], won: 'Piece nine. Shield against floods, WAF against clever requests.' },
+  ],
+  finale: [
+    ['So, what happens when you press enter? Now you can tell the story. ^ Route 53 turns the name into an address, ^ with an alias, ^ and picks the best place for you.', '', 'glow dns green; pulse dns', 'send dns>alias; glow alias green', 'send alias>routing; glow routing green'],
+    ['You meet CloudFront, close to your home. ^ Perhaps it has a copy. ^ Private files need a ticket, and small programs polish the answer.', 'send routing>cdn; glow cdn green', 'send cdn>fresh; glow fresh green', 'send fresh>private; glow private green; @.8 send private>code; @.8 glow code green'],
+    ['Games take the express lane. ^ And in front of everything stand the guards.', 'glow ga green; pulse ga', 'glow guard green; pulse guard'],
+    ['In the interview, go deep in one place that you know well. TLS, or cache headers, or DNS. ^ They do not want a list. They want to see that somewhere, you have really looked inside.', '', 'big Tell the story, go deep once; mood * happy; confetti'],
+  ],
+  outro: 'That is the front door of AWS. Behind it, the servers are waiting.',
+};

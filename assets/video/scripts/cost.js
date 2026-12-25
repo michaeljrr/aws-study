@@ -1,0 +1,72 @@
+export default {
+  id: 'cost', title: 'Pricing, billing and support', tag: 'Where the money goes, and how to keep it',
+  board: [['three', 'coin', 'Three costs'], ['commit', 'ticket', 'Savings Plans'], ['traffic', 'globe', 'Data transfer'], ['tools', 'search', 'Money tools'], ['tags', 'pin', 'Who spent it?'], ['free', 'star', 'Free Tier'], ['support', 'user', 'Support plans'], ['leak', 'bucketleak', 'Hidden leaks']],
+  intro: [
+    ['A student plays with AWS on Friday. On Monday, there is a bill for four hundred dollars. True stories like this exist. A lot of them.', ''],
+    ['This will not happen to you. Eight pieces about money.', 'pulse three; @.5 pulse traffic; @1 pulse tools; @1.5 pulse leak'],
+  ],
+  chapters: [
+    { t: 'Three things cost money', piece: 'three', set: 'a server -4.8 0 Compute; b bucket 0 0 Storage; c globe 4.8 0 Data going out', show: '',
+      beats: [
+        ['Nearly every AWS bill has three parts. ^ Compute: you pay for time. ^ Storage: for gigabytes per month. ^ And data that goes out to the internet.', '', 'show a; note a per second', 'show b; note b per GB and month', 'show c; note c per GB'],
+        ['Data that comes in is free. ^ Of course. A shop never charges you for walking in.', 'good c>b; big Data IN: free', 'mood * happy'],
+        ['And three ideas for paying less. Pay only for what you use. Promise something, and save. ^ Or simply use more, and each gigabyte gets cheaper.', 'big Pay as you go · commit and save', 'big Use more, pay less per unit'],
+      ], won: 'Piece one. Time, gigabytes, and the way out.' },
+    { t: 'A promise saves money', piece: 'commit', set: 'b bars -1 0 6 Servers in each hour; p ticket 5 -1 Savings Plan; s bell 5 2.8 On-Demand, Spot', show: 'b',
+      beats: [
+        ['Look at your day. At night four servers, in the evening ten. ^ But four are always there.', 'bars b 4 4 6 7 10 5', 'big Always: 4'],
+        ['So promise these four, for one or three years. That is a Savings Plan. ^ Everything above it, you pay normally. ^ Never promise the peak! You pay for the promise, used or not.', 'show p; big Savings Plan for the base', 'show s; big On-Demand for the peaks', 'mood p wow; big Unused promise = lost money'],
+        ['The Compute Savings Plan is the flexible one: any server, any Region, also Fargate and Lambda. Up to sixty-six percent. ^ The EC2 one is strict, one family, one Region. Up to seventy-two. ^ And there is one for databases, too. Up to thirty-five.', 'big Compute SP: flexible, −66%', 'big EC2 Instance SP: strict, −72%', 'big Database SP: −35%'],
+        ['And work that may be interrupted? ^ Spot. Up to ninety percent.', 'pulse s', 'big Spot: −90%; mood * happy'],
+      ], won: 'Piece two. Promise the base, never the peak.' },
+    { t: 'The hidden road toll', piece: 'traffic', set: 'a server -5 -1.8 Zone A; b server.pink 0 -1.8 Zone B; n gateway.teal -2.6 2.6 NAT; s bucket 3.6 2.6 S3; w globe 5.6 -1.8 Internet', show: 'a b w',
+      beats: [
+        ['Traffic is the cost that nobody sees in the drawing. ^ Out to the internet: about nine cents per gigabyte, after the first hundred gigabytes.', '', 'good b>w; big To the internet: ~$0.09 / GB'],
+        ['Between two zones: one cent, in each direction. ^ Inside one zone, with private addresses: free.', 'good a>b; big Between zones: $0.01 each way', 'pulse a; big Same zone, private IP: free'],
+        ['Then the classic. Your app loads terabytes from S3, through NAT. ^ Four and a half cents for every gigabyte. ^ With a gateway endpoint: zero. One line in the route table.', 'show n s; flood a>n>s 14', 'mood a sad; big NAT: +$0.045 / GB', 'hide n; good a>s; mood a happy; big Gateway endpoint: $0'],
+        ['And from AWS to CloudFront is free, too. ^ That is one more reason to put it in front. ^ But every public address costs half a cent per hour, even if it does nothing.', 'big AWS → CloudFront: free', '', 'big Public IPv4: $0.005 per hour'],
+      ], won: 'Piece three. Stay in the zone, avoid NAT, use CloudFront.' },
+    { t: 'Which tool for which question?', piece: 'tools', set: 'a chip -5.6 -1.2 Pricing Calculator; b screen -1.9 -1.2 Cost Explorer; c bell 1.9 -1.2 Budgets; d log 5.6 -1.2 Cost and Usage Report; e scale -2.4 2.8 Compute Optimizer; f dog 2.4 2.8 Anomaly Detection', show: '',
+      beats: [
+        ['Before you build: what will it cost? Pricing Calculator. ^ Afterwards: what did it cost, and why? Cost Explorer, with charts.', 'show a; big BEFORE → Pricing Calculator', 'show b; big AFTER → Cost Explorer'],
+        ['Tell me, when it is over a hundred dollars. Budgets. ^ It warns you. It does not stop the spending by itself. ^ But you can add a budget action, that does.', 'show c; big WARN ME → Budgets', 'note c over $100!; mood c wow', 'big Budget action: it can act'],
+        ['Every line, every hour, for your own analysis? The cost and usage report. ^ Is this server too large? Compute Optimizer. ^ Something is strange this week? Anomaly detection.', 'show d', 'show e; big TOO BIG? → Compute Optimizer', 'show f; big STRANGE? → Anomaly Detection'],
+        ['Budgets warns. Cost Explorer explains. Pricing Calculator estimates. ^ Say it three times, and take the points.', 'glow c yellow; glow b yellow; glow a yellow', 'big Warns · explains · estimates; mood * happy'],
+      ], won: 'Piece four. Estimate, explain, warn.' },
+    { t: 'Who spent it?', piece: 'tags', set: 'b doc -5 0 One big bill; t pin 0 0 Tags; a crowd.blue 4.6 -2 Team Search; c crowd.pink 4.6 2.4 Team Shop', show: 'b',
+      beats: [
+        ['The bill says: fifty thousand dollars. Everybody looks at the ceiling. ^ Put a tag on each thing. Team equals search. Team equals shop.', 'mood b angry', 'show t; good b>t'],
+        ['Now every team sees its own number. ^ And suddenly, people care.', 'show a c; good t>a $12k; good t>c $38k', 'mood c wow; big Its own number, each week'],
+        ['The trap: a tag alone does nothing in the bill. ^ You must switch it on, as a cost allocation tag. ^ And it counts only from now on, never for the past.', 'mood t sleep', 'mood t happy; big Activate: cost allocation tags', 'big Not for the past'],
+        ['With many accounts, AWS Organizations gives you one bill. ^ The use of all accounts counts together, for bigger discounts. ^ And Savings Plans are shared.', 'big Consolidated billing', 'big Volume discounts together', 'big Savings Plans are shared; mood * happy'],
+      ], won: 'Piece five. A tag, switched on, for every team.' },
+    { t: 'Free, but how free?', piece: 'free', set: 'u user -4.8 0 You, new; c coin 0 0 $100 + $100; l lambda 4.8 -1.6 1 million requests; d db.orange 4.8 2.6 25 GB', show: 'u', sky: 'mint',
+      beats: [
+        ['You open a new account. You get a hundred dollars of credits, ^ and up to a hundred more, when you try some services.', 'show c; good c>u #coin', 'mood u happy; big $100 + up to $100'],
+        ['With the free plan, it runs for six months, or until the credits are gone. ^ It cannot charge you. That is the perfect plan for learning.', 'big Free plan: 6 months', 'crown u; big It cannot charge you'],
+        ['And some things are always free, in small amounts. A million Lambda requests a month. Twenty-five gigabytes of DynamoDB. ^ Older questions talk about twelve months free. That was the old model.', 'show l d; big Always free', 'big "12 months free" = the old model'],
+        ['But please, do this on day one. ^ A budget alarm, at five dollars. ^ And delete your NAT gateways and databases after each lab.', 'big Day 1:', 'big Budget alarm at $5', 'big Delete NAT + databases after the lab'],
+      ], won: 'Piece six. Free plan, and an alarm at five dollars.' },
+    { t: 'Who picks up the phone?', piece: 'support', set: 'g grid 0 -0.6 5x3x3.4', show: 'g',
+      beats: [
+        ['Four support plans. Basic is free. ^ Documentation, questions about the bill, and a few checks. But no technical help.', 'row g 0 .purple Plan, From, Critical answer', 'row g 1 Basic, free, –'],
+        ['Business Support Plus, from twenty-nine dollars a month. ^ People help you day and night, all Trusted Advisor checks, and an answer within thirty minutes, if it is critical.', 'row g 2 Business+, $29, 30 min', 'tint g 2,* green'],
+        ['Enterprise: from five thousand. You get your own person, the technical account manager, or TAM. ^ Fifteen minutes. ^ And Unified Operations, at the top: five minutes.', 'row g 3 Enterprise, $5k, 15 min; big TAM → Enterprise', 'tint g 3,* yellow', 'row g 4 Unified Ops, highest, 5 min; tint g 4,* orange'],
+        ['Careful, this is new. The old names, Developer, Business, and Enterprise On-Ramp, end on the first of January, 2027. ^ The exam may still ask for them, for a while. ^ Business was the first with help around the clock. Enterprise the one with its own TAM.', 'big Old plans end 1 Jan 2027', 'big Old exam list: Developer, Business, On-Ramp', 'big 24/7 → Business · own TAM → Enterprise'],
+      ], won: 'Piece seven. TAM means Enterprise. That is still true.' },
+    { t: 'The small leaks', piece: 'leak', sky: 'night', set: 'a disk -5.6 -1.4 Lost disks; b gateway.teal -1.9 -1.4 NAT; c lb 1.9 -1.4 Empty load balancer; d log 5.6 -1.4 Old logs', show: '',
+      beats: [
+        ['All servers are off. But there is still a bill! ^ Disks and snapshots still exist. ^ NAT gateways and load balancers cost money, even without a single visitor.', '', 'show a; note a still paid', 'show b c; note b per hour; note c per hour'],
+        ['And logs, that grow forever, because nobody set an end.', 'show d; note d forever; mood d sad'],
+        ['The easiest money in AWS? Test systems sleep at night, and on weekends. ^ Fifty hours a week, instead of a hundred and sixty-eight. ^ That is seventy percent less.', 'big Test servers: off at night', 'big 50 of 168 hours', 'big −70%; mood * happy; sky day'],
+        ['And change your old gp2 disks to gp3. ^ About twenty percent cheaper, while they are running.', 'mood a happy', 'big gp2 → gp3: −20%, no pause'],
+      ], won: 'Piece eight. Close the small leaks first.' },
+  ],
+  finale: [
+    ['The whole wallet. Three things cost money. ^ You promise the base, ^ and avoid the road toll.', 'glow three green; pulse three', 'send three>commit; glow commit green', 'send commit>traffic; glow traffic green'],
+    ['The tools show you the numbers, ^ the tags show you the people.', 'send traffic>tools; glow tools green', 'send tools>tags; glow tags green'],
+    ['You learn for free, ^ you know who picks up the phone, ^ and you close the leaks.', 'glow free green; pulse free', 'glow support green; pulse support', 'glow leak green; pulse leak'],
+    ['A web app: ten servers all day, thirty in the evening, and a batch at night. How do you pay? ^ Savings Plan for the ten. On-Demand for the evening. Spot for the batch. ^ One sentence, three prices. And now you can explain each of them.', '', 'big 10: Savings Plan · evening: On-Demand · batch: Spot', 'mood * happy; confetti'],
+  ],
+  outro: 'Money saved is time to build. So let us build something big.',
+};
